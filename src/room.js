@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MAT } from './materials.js';
 import { SHOP } from './content.js';
-import { drawLogo } from './logo.js';
+import { drawWordmark, WORD_RATIO } from './logo.js';
 import { floorWear } from './fx/textures.js';
 import { Q, QUALITY_NAME } from './fx/quality.js';
 
@@ -92,15 +92,15 @@ function addSpotFitting(scene, { pivot, aim, from }) {
   scene.add(plate, stem, head, back, lens);
 }
 
-// The mark on a square sign.
-function logoSign(size) {
+// The name with its ruby dot, on a sign `width` metres wide.
+function wordSign(width, color) {
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  drawLogo(c.getContext('2d'), 0, 0, 512);
+  c.width = 1024; c.height = Math.ceil(1024 * WORD_RATIO);
+  drawWordmark(c.getContext('2d'), 0, 0, 1024, { color });
   const map = new THREE.CanvasTexture(c);
   map.anisotropy = 8;
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, width * c.height / 1024), new THREE.MeshBasicMaterial({ map, transparent: true }));
 }
 
 export function buildRoom(scene) {
@@ -196,26 +196,16 @@ export function buildRoom(scene) {
   box(0.45, 0.85, 13.4, MAT.charcoal, west + 0.2, 0.425, 1.1);
   box(0.5, 0.05, 13.46, MAT.lacquer, west + 0.22, 0.875, 1.1);
   box(0.08, 3.3, 3.4, MAT.charcoal, west, 1.75, 6.0);
-  for (const [word, y, w, h, font] of [
-    [SHOP.name, 2.35, 3.0, 0.75, '500 110px Georgia, serif'],
-    [SHOP.tagline.toUpperCase(), 1.92, 2.2, 0.3, '400 56px Georgia, serif'],
-  ]) {
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: wordTexture(word, { font, color: '#e3c27c' }), transparent: true })
-    );
-    sign.position.set(west + 0.05, y, 6.0);
-    sign.rotation.y = Math.PI / 2;
-    scene.add(sign);
-  }
-
-  const mark = logoSign(0.78);                 // above the name on the brand panel
-  mark.position.set(-W / 2 + 0.135, 2.9, 6.0);
-  mark.rotation.y = Math.PI / 2;
-  const doorMark = logoSign(0.3);
-  doorMark.position.set(DOOR_X, 3.4, D / 2 - 0.12);
-  doorMark.rotation.y = Math.PI;
-  scene.add(mark, doorMark);
+  const panelName = wordSign(2.6, '#e3c27c');      // the brand panel: name above the tagline
+  panelName.position.set(west + 0.05, 2.45, 6.0);
+  panelName.rotation.y = Math.PI / 2;
+  const tagline = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 0.3),
+    new THREE.MeshBasicMaterial({ map: wordTexture(SHOP.tagline.toUpperCase(), { font: '400 56px Georgia, serif', color: '#e3c27c' }), transparent: true })
+  );
+  tagline.position.set(west + 0.05, 1.95, 6.0);
+  tagline.rotation.y = Math.PI / 2;
+  scene.add(panelName, tagline);
 
   // Entrance: brass-framed glass double doors (south, centre)
   for (const s of [-1, 1]) {
@@ -237,10 +227,7 @@ export function buildRoom(scene) {
   scene.add(header);
 
   // Signage above the door (interior)
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 0.85),
-    new THREE.MeshBasicMaterial({ map: wordTexture(SHOP.name, { font: '500 110px Georgia, serif' }), transparent: true })
-  );
+  const sign = wordSign(2.5, '#3a332a');
   sign.position.set(DOOR_X, 3.05, D / 2 - 0.12);
   sign.rotation.y = Math.PI;
   scene.add(sign);
