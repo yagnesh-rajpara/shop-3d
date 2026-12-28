@@ -1,53 +1,47 @@
-// The shop's mark: a cut ruby (manika) standing inside a gold arch, like the showcases
-// in the shop. One drawing, used both as SVG on the page and on the 3D signs.
+// The shop's logo: the name set as MANiKA with a ruby (manika) dotting the i.
+// Where there is no room for the name, a gold M holding a ruby stands in.
+// The letters are drawn shapes, so a new shop name needs a new drawing here.
 const GOLD = '#b58a46';
+const RUBY = '#b3132f';
 
-const facet = (d, fill) => ({ d, fill });
-const line = (d, width) => ({ d, stroke: GOLD, width });
+const M = 'M4 85Q13 84 13 76L16 24Q16 17 7 16V13H29L52 63L74 13H94V16Q86 17 87 24L90 76Q90 84 98 85V88H66V85Q76 84 76 76L73 29L47 89L21 30L19 76Q19 84 29 85V88H4Z';
+const A = 'M102 88V85Q109 84 113 75L140 11H143L171 77Q174 84 181 85V88H149V85Q160 84 156 76L150 61H124L118 76Q115 84 126 85V88ZM126 56H148L137 29Z';
+const NIK = 'M185 88V85Q194 84 194 76V24L184 13H205L251 67V25Q251 17 240 16V13H267V16Q257 17 257 25V90H254L200 31V76Q200 84 211 85V88ZM278 88V85Q288 84 288 77V36H302V77Q302 84 312 85V88ZM323 88V85Q332 84 332 77V24Q332 17 323 16V13H355V16Q346 17 346 24V52L376 22Q382 16 370 16V13H398V16Q390 16 381 25L359 47L388 78Q394 84 401 85V88H378L346 54V77Q346 84 355 85V88Z';
+const BOX = { x: 4, y: 6, w: 486, h: 86 };
+const DOT = { x: 295, y: 18, r: 10 };          // the ruby on the i
+const LAST_A = 301;                            // how far the second A sits from the first
 
-const SHAPES = [
-  line('M14 93 V46 C14 24 30 8 50 8 C70 8 86 24 86 46 V93', 3.4),
-  line('M21.5 93 V47 C21.5 29 34 16 50 16 C66 16 78.5 29 78.5 47 V93', 1.2),
-  line('M7 94 H93', 3.4),
-  // the six side facets of the stone, lit from the upper left
-  facet('M50 29 L69 43 L60 49 L50 41 Z', '#c4183a'),
-  facet('M69 43 L69 65 L60 60 L60 49 Z', '#8d0e28'),
-  facet('M69 65 L50 82 L50 68 L60 60 Z', '#740a20'),
-  facet('M50 82 L31 65 L40 60 L50 68 Z', '#9d102d'),
-  facet('M31 65 L31 43 L40 49 L40 60 Z', '#d42a4a'),
-  facet('M31 43 L50 29 L50 41 L40 49 Z', '#ef5b72'),
-  // the flat top, with a glint across it
-  facet('M50 41 L60 49 L60 60 L50 68 L40 60 L40 49 Z', '#b31334'),
-  facet('M50 41 L40 49 L40 57 L54 44.2 Z', '#f08597'),
-  { d: 'M50 29 L69 43 L69 65 L50 82 L31 65 L31 43 Z', stroke: GOLD, width: 1.8 },
-  facet('M50 17.5 L51.8 22.2 L56.5 24 L51.8 25.8 L50 30.5 L48.2 25.8 L43.5 24 L48.2 22.2 Z', GOLD),
-];
+export const WORD_RATIO = BOX.h / BOX.w;
+// Where the ruby sits, as fractions of the wordmark's width and height from its centre.
+export const RUBY_DOT = { x: (DOT.x - BOX.x) / BOX.w - 0.5, y: 0.5 - (DOT.y - BOX.y) / BOX.h, r: DOT.r / BOX.w };
 
-export function logoSVG() {
-  const paths = SHAPES.map((s) => (s.fill
-    ? `<path d="${s.d}" fill="${s.fill}"/>`
-    : `<path d="${s.d}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" stroke-linejoin="round"/>`));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">${paths.join('')}</svg>`;
-}
+const svg = (viewBox, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" aria-hidden="true">${body}</svg>`;
+
+export const wordmarkSVG = () => svg(`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`,
+  `<g fill="currentColor" fill-rule="evenodd"><path d="${M}"/><path d="${A}"/><path d="${NIK}"/><path d="${A}" transform="translate(${LAST_A})"/></g>`
+  + `<circle cx="${DOT.x}" cy="${DOT.y}" r="${DOT.r}" fill="${RUBY}"/>`);
+
+export const logoSVG = () => svg('0 0 100 100',
+  `<path fill="${GOLD}" d="${M}"/><circle cx="51" cy="20" r="9" fill="${RUBY}"/>`);
 
 export const logoURL = () => `data:image/svg+xml,${encodeURIComponent(logoSVG())}`;
 
-// Draw the mark on a canvas, `size` pixels square.
-export function drawLogo(ctx, x, y, size) {
+// Draw the name on a canvas, `width` pixels wide. ruby: false leaves the dot to the caller.
+export function drawWordmark(ctx, x, y, width, { color = GOLD, ruby = true } = {}) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(size / 100, size / 100);
-  ctx.lineJoin = 'round';
-  for (const s of SHAPES) {
-    const path = new Path2D(s.d);
-    if (s.fill) {
-      ctx.fillStyle = s.fill;
-      ctx.fill(path);
-    } else {
-      ctx.strokeStyle = s.stroke;
-      ctx.lineWidth = s.width;
-      ctx.stroke(path);
-    }
+  ctx.scale(width / BOX.w, width / BOX.w);
+  ctx.translate(-BOX.x, -BOX.y);
+  ctx.fillStyle = color;
+  for (const d of [M, A, NIK]) ctx.fill(new Path2D(d), 'evenodd');
+  ctx.translate(LAST_A, 0);
+  ctx.fill(new Path2D(A), 'evenodd');
+  ctx.translate(-LAST_A, 0);
+  if (ruby) {
+    ctx.fillStyle = RUBY;
+    ctx.beginPath();
+    ctx.arc(DOT.x, DOT.y, DOT.r, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }

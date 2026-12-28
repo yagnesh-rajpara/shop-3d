@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { MAT } from '../materials.js';
 import { maskTexture, heightToNormal } from './textures.js';
 import { Q } from './quality.js';
-import { SHOP } from '../content.js';
-import { drawLogo } from '../logo.js';
+import { drawWordmark, WORD_RATIO, RUBY_DOT } from '../logo.js';
 import { COUNTER, ARMS } from '../layout.js';
 
 function cutout(w, h, mask, base = MAT.brass) {
@@ -52,24 +51,20 @@ function addScreen(scene, obstacles) {
 
 // Cut-out gold lettering on the counter front.
 function addLogo(scene) {
-  const letters = maskTexture(1024, 192, (ctx, w, h) => {
-    ctx.font = '600 120px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(SHOP.name.split('').join(' '), w / 2, h / 2, w - 40);
-  });
-  const logo = cutout(1.6, 0.3, letters, MAT.gold);
-  logo.position.set(3.9, 0.45, ARMS[1].z + COUNTER.depth / 2 + 0.06);   // in front of the gold inlay
-  // the mark in full colour beside the gold lettering
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  drawLogo(c.getContext('2d'), 0, 0, 256);
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map, transparent: true }));
-  mark.position.set(logo.position.x - 0.98, logo.position.y, logo.position.z);
-  mark.userData.noAO = true;
-  scene.add(logo, mark);
+  // centred in one bay of the counter front, so no brass post runs through the name
+  const arm = ARMS[1], bays = Math.round(arm.length / 1.4), bay = (arm.length - 0.04) / bays;
+  const start = arm.x - arm.length / 2 + 0.02;
+  const centre = start + (Math.floor((3.9 - start) / bay) + 0.5) * bay;
+  const width = Math.min(1.15, bay - 0.16), height = width * WORD_RATIO;
+  const px = Math.ceil(1024 * WORD_RATIO);
+  const letters = maskTexture(1024, px, (ctx) => drawWordmark(ctx, 0, 0, 1024, { color: ctx.fillStyle, ruby: false }));
+  const logo = cutout(width, height, letters, MAT.gold);
+  logo.position.set(centre, 0.45, arm.z + COUNTER.depth / 2 + 0.06);   // in front of the gold inlay
+  // the ruby on the i, in its own colour beside the gold lettering
+  const ruby = new THREE.Mesh(new THREE.CircleGeometry(RUBY_DOT.r * width, 32), new THREE.MeshBasicMaterial({ color: 0xb3132f }));
+  ruby.position.set(logo.position.x + RUBY_DOT.x * width, logo.position.y + RUBY_DOT.y * height, logo.position.z);
+  ruby.userData.noAO = true;
+  scene.add(logo, ruby);
 }
 
 // Fluted panels: real geometry pushed out by a displacement map.
