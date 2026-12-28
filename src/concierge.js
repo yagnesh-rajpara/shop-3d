@@ -1,30 +1,51 @@
-import { PRODUCTS, money, optionsFor } from './products.js';
+import { PRODUCTS, money, optionsFor, zoneOf } from './products.js';
+import { TEXT } from './content.js';
 
-const ZONE_ITEMS = {
-  rings: PRODUCTS.filter((p) => p.cat === 'Ring').map((p) => p.id),
-  island2: PRODUCTS.filter((p) => p.cat === 'Earrings' || p.cat === 'Bracelet').map((p) => p.id),
-  necklaces: PRODUCTS.filter((p) => p.cat === 'Necklace').map((p) => p.id),
-};
+const SAY = TEXT.chat;
+
+const inZone = (zone) => PRODUCTS.filter((p) => zoneOf(p) === zone).map((p) => p.id);
+const ZONE_ITEMS = Object.fromEntries(['rings', 'earrings', 'bangles', 'bridal', 'necklaces'].map((z) => [z, inZone(z)]));
 
 const ZONE_LABELS = {
-  rings: 'Rings Island',
-  island2: 'Earrings & Bracelets Island',
-  necklaces: 'Necklace Vitrines',
-  lounge: 'Salon Lounge',
-  entrance: 'Boutique Entrance',
+  rings: 'Ring Counter',
+  earrings: 'Earrings Counter',
+  bangles: 'Bangles & Bracelets Counter',
+  bridal: 'Bridal Counter',
+  necklaces: 'Necklace Counter',
+  lounge: 'Sofa Area',
+  entrance: 'Entrance',
 };
 
 const KEYWORDS = {
   rings: ['ring', 'rings', 'angoothi', 'engagement', 'solitaire', 'signet', 'halo', 'eternity'],
-  island2: ['earring', 'earrings', 'stud', 'drop', 'bracelet', 'bracelets', 'cuff', 'tennis', 'bangle'],
-  necklaces: ['necklace', 'necklaces', 'pendant', 'chain', 'pearl', 'pearls', 'haar', 'mala', 'moti'],
+  earrings: ['earring', 'stud', 'drop', 'jhumka', 'bali', 'chandbali', 'hoop'],
+  bangles: ['bracelet', 'cuff', 'tennis', 'bangle', 'kada', 'choodi'],
+  bridal: ['tikka', 'nath', 'payal', 'anklet', 'bridal'],
+  necklaces: ['necklace', 'pendant', 'chain', 'pearl', 'haar', 'mala', 'moti', 'choker', 'mangalsutra', 'satlada'],
   lounge: ['lounge', 'sit', 'chair', 'mirror', 'rest', 'salon'],
   entrance: ['entrance', 'door', 'reception', 'start', 'desk'],
 };
 
+// Whole words only (plural "s" allowed), so "earrings" is not "ring" and "interested" is not "rest".
 function matchesAny(text, words) {
-  return words.some((w) => text.includes(w));
+  return words.some((w) => {
+    const safe = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![\\p{L}\\p{N}])${safe}s?(?![\\p{L}\\p{N}])`, 'u').test(text);
+  });
 }
+
+// "1,00,000", "1 lakh", "1.5 lac", "80k", "90 hazaar" → rupees
+export function parseBudget(text) {
+  const plain = text.replace(/(\d),(?=\d)/g, '$1');
+  const units = { lakh: 100000, lakhs: 100000, lac: 100000, k: 1000, thousand: 1000, hazaar: 1000, hazar: 1000 };
+  for (const [, num, unit] of plain.matchAll(/(\d+(?:\.\d+)?)\s*(lakhs|lakh|lac|thousand|hazaar|hazar|k)?(?![\p{L}\p{N}])/gu)) {
+    const value = Number(num) * (units[unit] || 1);
+    if (value >= 1000) return value;
+  }
+  return null;
+}
+
+const label = (p) => `${p.name} (${money(p.price)})`;
 
 export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel, onAddToBag }) {
   let tourIds = [];
@@ -41,12 +62,14 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
 
   function greet() {
     return {
-      text: "Welcome to AURELIA! I'm Alex, your personal jeweler. Tell me what you're looking for — or choose a section and I'll walk you over and showcase each piece.",
+      text: SAY.welcome,
       chips: [
         { label: '💍 Rings', action: 'zone:rings' },
-        { label: '✨ Earrings & Bracelets', action: 'zone:island2' },
+        { label: '✨ Earrings', action: 'zone:earrings' },
+        { label: '⭕ Bangles', action: 'zone:bangles' },
+        { label: '👰 Bridal', action: 'zone:bridal' },
         { label: '📿 Necklaces', action: 'zone:necklaces' },
-        { label: '🎁 Gifts under $1,500', action: 'query:under 1500' },
+        { label: SAY.giftsUnder(money(100000)), action: 'query:under 100000' },
         { label: '🛋️ Lounge', action: 'zone:lounge' },
       ],
     };
@@ -58,12 +81,12 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
       tourIndex = -1;
       onGuideZone(zone, () => {});
       return {
-        text: zone === 'lounge'
-          ? 'Right this way to our Salon Lounge — feel free to admire the leaning mirrors and take a moment.'
-          : 'Returning to the boutique entrance and reception desk. Let me know wherever you would like to explore next!',
+        text: zone === 'lounge' ? SAY.toLounge : SAY.toEntrance,
         chips: [
           { label: '💍 Show me Rings', action: 'zone:rings' },
-          { label: '✨ Earrings & Bracelets', action: 'zone:island2' },
+          { label: '✨ Earrings', action: 'zone:earrings' },
+        { label: '⭕ Bangles', action: 'zone:bangles' },
+        { label: '👰 Bridal', action: 'zone:bridal' },
           { label: '📿 Necklaces', action: 'zone:necklaces' },
         ],
       };
@@ -82,13 +105,13 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
 
     const first = PRODUCTS.find((p) => p.id === ids[0]);
     return {
-      text: `Follow me to the ${ZONE_LABELS[zone]}! I'll guide you through our ${ids.length} pieces one by one, starting with ${first?.name || 'the first piece'}.`,
+      text: SAY.follow(ZONE_LABELS[zone], ids.length, first?.name || ''),
       tourPiece: first,
       tourPos: { index: 0, total: ids.length },
       chips: [
-        { label: 'Next Piece ›', action: 'tour:next' },
-        { label: '360° Inspect', action: `inspect:${ids[0]}` },
-        { label: 'Add to Bag', action: `bag:${ids[0]}` },
+        { label: SAY.next, action: 'tour:next' },
+        { label: SAY.closeUp, action: `inspect:${ids[0]}` },
+        { label: TEXT.addToBag, action: `bag:${ids[0]}` },
       ],
     };
   }
@@ -108,14 +131,14 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     onShowcasePiece(id, { index: tourIndex, total: tourIds.length });
 
     return {
-      text: `Piece ${tourIndex + 1} of ${tourIds.length}: **${p.name}** (${money(p.price)}) — ${p.desc}`,
+      text: SAY.nth(tourIndex + 1, tourIds.length, p, money(p.price)),
       tourPiece: p,
       tourPos: { index: tourIndex, total: tourIds.length },
       chips: [
-        { label: '‹ Prev', action: 'tour:prev' },
-        { label: 'Next Piece ›', action: 'tour:next' },
-        { label: '360° Inspect', action: `inspect:${p.id}` },
-        { label: 'Add to Bag', action: `bag:${p.id}` },
+        { label: SAY.prev, action: 'tour:prev' },
+        { label: SAY.next, action: 'tour:next' },
+        { label: SAY.closeUp, action: `inspect:${p.id}` },
+        { label: TEXT.addToBag, action: `bag:${p.id}` },
       ],
     };
   }
@@ -123,7 +146,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
   function showSinglePiece(id) {
     const p = PRODUCTS.find((x) => x.id === id);
     if (!p) return greet();
-    const zone = p.cat === 'Ring' ? 'rings' : p.cat === 'Necklace' ? 'necklaces' : 'island2';
+    const zone = zoneOf(p);
     tourIds = ZONE_ITEMS[zone];
     tourIndex = Math.max(0, tourIds.indexOf(id));
     activePieceId = id;
@@ -133,14 +156,39 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     });
 
     return {
-      text: `Let me show you **${p.name}** (${money(p.price)}). Crafted in ${p.metal} with ${p.gem === '—' ? p.setting : p.gem}. ${p.desc}`,
+      text: SAY.show(p, money(p.price), p.gem === '—' ? p.setting : p.gem),
       tourPiece: p,
       tourPos: { index: tourIndex, total: tourIds.length },
       chips: [
-        { label: 'Next Piece ›', action: 'tour:next' },
-        { label: '360° Inspect', action: `inspect:${p.id}` },
-        { label: 'Add to Bag', action: `bag:${p.id}` },
+        { label: SAY.next, action: 'tour:next' },
+        { label: SAY.closeUp, action: `inspect:${p.id}` },
+        { label: TEXT.addToBag, action: `bag:${p.id}` },
       ],
+    };
+  }
+
+  function seated(zone) {
+    if (!ZONE_ITEMS[zone]) {
+      return {
+        text: SAY.relax,
+        chips: [
+          { label: '💍 Rings', action: 'zone:rings' },
+          { label: '✨ Earrings', action: 'zone:earrings' },
+        { label: '⭕ Bangles', action: 'zone:bangles' },
+        { label: '👰 Bridal', action: 'zone:bridal' },
+          { label: '📿 Necklaces', action: 'zone:necklaces' },
+        ],
+      };
+    }
+    tourIds = ZONE_ITEMS[zone];
+    tourIndex = -1;
+    activePieceId = null;
+    return {
+      text: SAY.counter(ZONE_LABELS[zone]),
+      chips: tourIds.map((id) => {
+        const p = PRODUCTS.find((x) => x.id === id);
+        return { label: `${p.name} (${money(p.price)})`, action: `piece:${id}` };
+      }),
     };
   }
 
@@ -152,7 +200,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     if (action.startsWith('inspect:')) {
       const id = action.slice(8);
       onOpenFullPanel(id);
-      return { text: 'Opening the 360° macro viewer and size options on your right — drag to inspect every facet!' };
+      return { text: SAY.opening };
     }
     if (action.startsWith('bag:')) {
       const id = action.slice(4);
@@ -161,9 +209,9 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
         const defVar = optionsFor(p).choices[0];
         onAddToBag(p, defVar);
         return {
-          text: `Added **${p.name}** (${defVar}) to your shopping bag! Would you like to see the next piece or review your bag?`,
+          text: SAY.added(p.name, defVar),
           chips: [
-            { label: 'Next Piece ›', action: 'tour:next' },
+            { label: SAY.next, action: 'tour:next' },
             { label: '💍 Explore Rings', action: 'zone:rings' },
           ],
         };
@@ -181,7 +229,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     if (matchesAny(q, ['next', 'agla', 'baju', 'aage', 'another', 'dusra'])) {
       return stepTour(1);
     }
-    if (matchesAny(q, ['prev', 'previous', 'pichla', 'back'])) {
+    if (matchesAny(q, ['prev', 'previous', 'pichla', 'back']) && !matchesAny(q, KEYWORDS.entrance)) {
       return stepTour(-1);
     }
 
@@ -190,29 +238,37 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
       return handleAction(`bag:${currentPiece().id}`);
     }
 
-    // 3. Budget / Price queries (e.g. "under 1500", "2000 se kam", "cheapest", "affordable")
-    const numMatch = q.match(/\b(\d{3,5})\b/);
-    if (numMatch && matchesAny(q, ['under', 'below', 'less', 'budget', 'kam', 'max', 'tak', 'within'])) {
-      const limit = Number(numMatch[1]);
+    // 3. Budget queries (e.g. "under 1,00,000", "1 lakh se kam", "80k tak")
+    const limit = parseBudget(q);
+    if (limit && matchesAny(q, ['under', 'below', 'less', 'budget', 'kam', 'max', 'tak', 'within', 'andar'])) {
       const hits = PRODUCTS.filter((p) => p.price <= limit).sort((a, b) => a.price - b.price);
       if (!hits.length) {
+        const low = [...PRODUCTS].sort((a, b) => a.price - b.price)[0];
         return {
-          text: `Our pieces start at ${money(Math.min(...PRODUCTS.map((p) => p.price)))} (Cascade Drops). Would you like me to show our most accessible pieces?`,
-          chips: [{ label: 'Show Cascade Drops ($890)', action: 'piece:ear-drops' }],
+          text: SAY.startsAt(money(low.price), low.name),
+          chips: [{ label: SAY.showName(label(low)), action: `piece:${low.id}` }],
         };
       }
       return {
-        text: `We have ${hits.length} piece${hits.length > 1 ? 's' : ''} under ${money(limit)} — tap any below and I'll walk you right over:`,
-        chips: hits.slice(0, 5).map((p) => ({ label: `${p.name} (${money(p.price)})`, action: `piece:${p.id}` })),
+        text: SAY.under(hits.length, money(limit)),
+        chips: hits.slice(0, 5).map((p) => ({ label: label(p), action: `piece:${p.id}` })),
       };
     }
 
     if (matchesAny(q, ['cheap', 'sasta', 'lowest', 'affordable', 'starting price'])) {
       const sorted = [...PRODUCTS].sort((a, b) => a.price - b.price).slice(0, 4);
       return {
-        text: `Our boutique collection starts at ${money(sorted[0].price)}. Here are our most approachable fine jewelry pieces:`,
+        text: SAY.cheapest(money(sorted[0].price)),
         chips: sorted.map((p) => ({ label: `${p.name} (${money(p.price)})`, action: `piece:${p.id}` })),
       };
+    }
+
+    // Trust questions come before the metal search, so "is it real gold?" is answered
+    const assurance = {
+      text: SAY.trust,
+    };
+    if (matchesAny(q, ['real', 'genuine', 'asli', 'certificate', 'certified', 'hallmark', 'warranty', 'guarantee'])) {
+      return assurance;
     }
 
     // 4. Specific gemstone / metal search
@@ -220,6 +276,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
       ['diamond', ['diamond', 'heera', 'solitaire', 'pave', 'pavé']],
       ['sapphire', ['sapphire', 'neelam', 'blue']],
       ['emerald', ['emerald', 'panna', 'green']],
+      ['ruby', ['ruby', 'manik', 'red']],
       ['pearl', ['pearl', 'pearls', 'moti', 'akoya']],
       ['onyx', ['onyx', 'black']],
       ['morganite', ['morganite', 'pink']],
@@ -235,7 +292,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
         );
         if (hits.length) {
           return {
-            text: `Here ${hits.length === 1 ? 'is our' : 'are our ' + hits.length} **${label}** piece${hits.length > 1 ? 's' : ''}. Tap one to let me take you to it:`,
+            text: SAY.found(hits.length, label),
             chips: hits.slice(0, 5).map((p) => ({ label: `${p.name} (${money(p.price)})`, action: `piece:${p.id}` })),
           };
         }
@@ -245,22 +302,18 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     // 5. Store policy / sizing / care / shipping / certification Q&A
     if (matchesAny(q, ['size', 'sizing', 'fit', 'naap', 'length'])) {
       const p = currentPiece();
-      const extra = p ? ` For **${p.name}**, available options are ${optionsFor(p).choices.join(', ')}.` : '';
+      const extra = p ? SAY.sizesFor(p.name, optionsFor(p).choices.join(', ')) : '';
       return {
-        text: `Our rings come in US sizes 5–9 (with complimentary first-time resizing within 30 days), necklaces in 16"/18"/20", and bracelets in Small, Medium, and Large.${extra}`,
-        chips: p ? [{ label: 'Open Size Selector', action: `inspect:${p.id}` }] : [{ label: '💍 Browse Rings', action: 'zone:rings' }],
+        text: SAY.sizes + extra,
+        chips: p ? [{ label: SAY.openSize, action: `inspect:${p.id}` }] : [{ label: '💍 Browse Rings', action: 'zone:rings' }],
       };
     }
     if (matchesAny(q, ['delivery', 'shipping', 'courier', 'pickup', 'time', 'kab'])) {
       return {
-        text: 'We offer complimentary insured courier delivery (2–4 business days with signature required) or private salon pickup right here at our reception desk.',
+        text: SAY.delivery,
       };
     }
-    if (matchesAny(q, ['warranty', 'care', 'clean', 'guarantee', 'certificate', 'certified', 'real', 'karat', '18k'])) {
-      return {
-        text: 'Every Aurelia piece is crafted in solid 18k gold with independently certified gemstones, and includes our Lifetime Care Programme (annual ultrasonic cleaning, prong checks, and polishing).',
-      };
-    }
+    if (matchesAny(q, ['care', 'clean', 'cleaning', 'karat', '18k'])) return assurance;
 
     // 6. Zone navigation intents
     for (const [zone, words] of Object.entries(KEYWORDS)) {
@@ -273,37 +326,36 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
     const cur = currentPiece();
     if (cur && matchesAny(q, ['price', 'cost', 'kitne', 'detail', 'about', 'batao', 'explain', 'metal', 'stone', 'gem', 'setting'])) {
       return {
-        text: `**${cur.name}** (${cur.sku}) is ${money(cur.price)}. Metal: ${cur.metal} · Gemstone: ${cur.gem} · Setting: ${cur.setting}. ${cur.desc}`,
+        text: SAY.details(cur, money(cur.price)),
         chips: [
-          { label: '360° Inspect', action: `inspect:${cur.id}` },
-          { label: 'Add to Bag', action: `bag:${cur.id}` },
-          { label: 'Next Piece ›', action: 'tour:next' },
+          { label: SAY.closeUp, action: `inspect:${cur.id}` },
+          { label: TEXT.addToBag, action: `bag:${cur.id}` },
+          { label: SAY.next, action: 'tour:next' },
         ],
       };
     }
 
     // 8. Gift / recommendation general intent
     if (matchesAny(q, ['gift', 'anniversary', 'birthday', 'present', 'recommend', 'suggest', 'best', 'popular'])) {
+      const picks = ['brace-tennis', 'neck-pearl', 'ear-studs'].map((id) => PRODUCTS.find((p) => p.id === id));
       return {
-        text: 'Our most loved gifts are the **Rivière Tennis** bracelet ($2,300), **Mer Strand** Akoya pearls ($980), and **Pointe Studs** ($1,120). Which would you like me to show you first?',
-        chips: [
-          { label: 'Rivière Tennis ($2,300)', action: 'piece:brace-tennis' },
-          { label: 'Mer Strand ($980)', action: 'piece:neck-pearl' },
-          { label: 'Pointe Studs ($1,120)', action: 'piece:ear-studs' },
-        ],
+        text: SAY.gifts(picks.map((p) => `**${p.name}** (${money(p.price)})`).join(', ')),
+        chips: picks.map((p) => ({ label: label(p), action: `piece:${p.id}` })),
       };
     }
 
     // 9. Helpful fallback
     return {
-      text: "I'd love to help with that! You can ask me to take you to **Rings**, **Earrings & Bracelets**, or **Necklaces**, ask for pieces **under $1,500**, or ask about **18k gold, sizing, certification, or delivery**.",
+      text: SAY.help,
       chips: [
         { label: '💍 Tour Rings', action: 'zone:rings' },
-        { label: '✨ Tour Earrings & Bracelets', action: 'zone:island2' },
+        { label: '✨ Earrings', action: 'zone:earrings' },
+        { label: '⭕ Bangles', action: 'zone:bangles' },
+        { label: '👰 Bridal', action: 'zone:bridal' },
         { label: '📿 Tour Necklaces', action: 'zone:necklaces' },
       ],
     };
   }
 
-  return { greet, handleAction, answerQuery, setActivePiece };
+  return { greet, seated, handleAction, answerQuery, setActivePiece };
 }

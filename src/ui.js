@@ -1,5 +1,7 @@
 import { PRODUCTS, money, optionsFor } from './products.js';
 import { createInspector } from './inspector.js';
+import { whatsappLink } from './shop.js';
+import { TEXT } from './content.js';
 
 const LS_WISH = 'aurelia-wishlist';
 const LS_BAG = 'aurelia-bag';
@@ -13,7 +15,11 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   const inspector = createInspector($('inspect3d'));
   const isTouch = matchMedia('(pointer: coarse)').matches;
 
-  if (isTouch) $('keysHint').textContent = 'Left thumb: walk · Right thumb: look around · Tap a piece to view it';
+  if (isTouch) {
+    $('keysHint').textContent = TEXT.controlsTouch;
+    $('hint').innerHTML = TEXT.hintTouch;
+    document.body.classList.add('touch');
+  }
 
   const loadJSON = (k, fallback) => {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fallback; } catch { return fallback; }
@@ -39,7 +45,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     ul.innerHTML = '';
     if (!wishlist.length) {
       const li = document.createElement('li');
-      li.innerHTML = '<div class="empty">Nothing saved yet. Walk the floor and tap the pieces you love — they will wait for you here.</div>';
+      li.innerHTML = `<div class="empty">${TEXT.savedEmpty}</div>`;
       ul.appendChild(li);
     } else {
       for (const id of wishlist) {
@@ -52,7 +58,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
         left.append(n, meta);
         const right = document.createElement('span');
         const pr = document.createElement('span'); pr.className = 'p'; pr.textContent = money(p.price) + '  ';
-        const rm = document.createElement('button'); rm.className = 'link-btn'; rm.textContent = 'remove';
+        const rm = document.createElement('button'); rm.className = 'link-btn'; rm.textContent = TEXT.remove;
         rm.addEventListener('click', () => {
           wishlist = wishlist.filter((x) => x !== id);
           saveJSON(LS_WISH, wishlist);
@@ -77,7 +83,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     if (!bag.length) {
       $('checkoutForm').classList.remove('open');
       const li = document.createElement('li');
-      li.innerHTML = '<div class="empty">Your shopping bag is empty. Select any piece in the showroom to choose a size and add it here.</div>';
+      li.innerHTML = `<div class="empty">${TEXT.bagEmpty}</div>`;
       ul.appendChild(li);
     } else {
       for (const item of bag) {
@@ -108,7 +114,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
         const right = document.createElement('div');
         right.style.textAlign = 'right';
         const pr = document.createElement('span'); pr.className = 'p'; pr.textContent = money(p.price * item.qty);
-        const rm = document.createElement('button'); rm.className = 'link-btn'; rm.style.display = 'block'; rm.style.marginLeft = 'auto'; rm.textContent = 'remove';
+        const rm = document.createElement('button'); rm.className = 'link-btn'; rm.style.display = 'block'; rm.style.marginLeft = 'auto'; rm.textContent = TEXT.remove;
         rm.addEventListener('click', () => {
           bag = bag.filter((x) => x !== item);
           saveJSON(LS_BAG, bag);
@@ -130,7 +136,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     const btn = $('wishBtn');
     if (!current) return;
     const saved = wishlist.includes(current.id);
-    btn.textContent = saved ? 'Saved ✓' : 'Save';
+    btn.textContent = saved ? TEXT.savedDone : TEXT.save;
     btn.classList.toggle('saved', saved);
   }
 
@@ -203,7 +209,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     saveJSON(LS_BAG, bag);
     refreshBagUI();
     $('orderDone').classList.remove('open');
-    toast(`${product.name} (${variant}) added to bag`);
+    toast(TEXT.addedToBag(product.name, variant));
   }
 
   $('addBagBtn').addEventListener('click', () => {
@@ -214,7 +220,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   $('wishBtn').addEventListener('click', () => {
     if (!current) return;
     if (wishlist.includes(current.id)) wishlist = wishlist.filter((x) => x !== current.id);
-    else { wishlist.push(current.id); toast(`${current.name} saved to your wishlist`); }
+    else { wishlist.push(current.id); toast(TEXT.savedToast(current.name)); }
     saveJSON(LS_WISH, wishlist);
     refreshWishUI();
     syncWishButton();
@@ -246,7 +252,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   $('checkoutForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('custName').value.trim() || 'Guest';
-    const method = $('custDelivery').value === 'pickup' ? 'Boutique Pickup' : 'Insured Courier';
+    const method = $('custDelivery').value === 'pickup' ? TEXT.pickup : TEXT.courier;
     const ref = 'AUR-' + Math.floor(1000 + Math.random() * 9000);
     bag = [];
     saveJSON(LS_BAG, bag);
@@ -256,12 +262,26 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     const done = $('orderDone');
     done.textContent = '';
     const title = document.createElement('strong');
-    title.textContent = `Reservation Confirmed (${ref})`;
+    title.textContent = TEXT.orderTitle(ref);
     const msg = document.createElement('div');
-    msg.textContent = `Thank you, ${name}. Your ${method.toLowerCase()} preview has been recorded.`;
+    msg.textContent = TEXT.orderThanks(name, method.toLowerCase());
     done.append(title, msg);
     done.classList.add('open');
-    toast(`Reservation ${ref} confirmed`);
+    toast(TEXT.orderTitle(ref));
+  });
+
+  const sendWhatsApp = (text) => window.open(whatsappLink(text), '_blank', 'noopener');
+  $('waPiece').addEventListener('click', () => {
+    if (!current) return;
+    sendWhatsApp(TEXT.whatsappPieceMessage(current, money(current.price), optionsFor(current).label, selectedVariant));
+  });
+  $('waBag').addEventListener('click', () => {
+    if (!bag.length) { toast(TEXT.emptyToast); return; }
+    const lines = bag.map((item) => {
+      const p = PRODUCTS.find((x) => x.id === item.id);
+      return p ? `• ${p.name} (${p.sku}), ${item.variant} × ${item.qty}: ${money(p.price * item.qty)}` : '';
+    });
+    sendWhatsApp(TEXT.whatsappBagMessage(lines.join('\n'), $('bagTotal').textContent));
   });
 
   const zoneBtns = [...document.querySelectorAll('.zone-btn')];
@@ -282,7 +302,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     bagDrawer.classList.remove('open');
     setActiveZone('entrance');
     onReset();
-    toast('Back at the entrance');
+    toast(TEXT.backAtDoor);
   });
 
   addEventListener('keydown', (e) => {
@@ -290,7 +310,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
       if (bagDrawer.classList.contains('open')) bagDrawer.classList.remove('open');
       else if (drawer.classList.contains('open')) drawer.classList.remove('open');
       else if (panel.classList.contains('open')) closePanel(false);
-    } else if (panel.classList.contains('open')) {
+    } else if (panel.classList.contains('open') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); stepPiece(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); stepPiece(1); }
     }
@@ -305,6 +325,8 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   });
 
   const conciergeEl = $('concierge'), ariaLog = $('ariaLog'), ariaChips = $('ariaChips'), ariaForm = $('ariaForm'), ariaInput = $('ariaInput');
+
+  new ResizeObserver(() => { ariaLog.scrollTop = ariaLog.scrollHeight; }).observe(ariaLog);
 
   function appendAriaBubble(role, text) {
     const div = document.createElement('div');
@@ -357,9 +379,20 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   refreshWishUI();
   refreshBagUI();
 
+  const seatBtn = $('seatBtn');
+  function setSeatButton(label) {
+    seatBtn.hidden = !label;
+    if (label && seatBtn.dataset.label !== label) {
+      seatBtn.dataset.label = label;
+      seatBtn.textContent = `${label}${isTouch ? '' : ' (E)'}`;
+    }
+  }
+
   return {
-    openPanel, closePanel, toast, addToBag, setActiveZone,
+    openPanel, closePanel, toast, addToBag, setActiveZone, setSeatButton,
     openConcierge: () => conciergeEl.classList.add('open'),
+    closeConcierge: () => conciergeEl.classList.remove('open'),
+    conciergeOpen: () => conciergeEl.classList.contains('open'),
     showAriaReply,
     setHot: (hot) => cross.classList.toggle('hot', !!hot),
     anyOverlayOpen: () => panel.classList.contains('open') || drawer.classList.contains('open') || bagDrawer.classList.contains('open'),

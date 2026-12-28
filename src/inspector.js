@@ -1,6 +1,15 @@
 import * as THREE from 'three';
-import { makeEnvironment } from './materials.js';
+import { makeEnvironment, GEMS } from './materials.js';
 import { makeProductMesh } from './jewelry.js';
+import { disposeGeometries } from './fx/merge.js';
+
+// Real transmission is expensive, so only the piece being inspected gets it.
+const CLEAR = new Map(Object.entries(GEMS).filter(([name]) => name !== 'pearl' && name !== 'onyx').map(([, m]) => {
+  const c = m.clone();
+  Object.assign(c, { transmission: 0.25, thickness: 0.006, ior: 2.2, attenuationDistance: 0.003, dispersion: 3 });
+  c.attenuationColor = m.color.clone();
+  return [m, c];
+}));
 
 export function createInspector(canvas) {
   let renderer;
@@ -11,7 +20,7 @@ export function createInspector(canvas) {
   }
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;
 
   const scene = new THREE.Scene();
@@ -90,8 +99,12 @@ export function createInspector(canvas) {
   }
 
   function show(productId) {
-    while (pivot.children.length) pivot.remove(pivot.children[0]);
+    while (pivot.children.length) {
+      disposeGeometries(pivot.children[0]);
+      pivot.remove(pivot.children[0]);
+    }
     const mesh = makeProductMesh(productId);
+    mesh.traverse((o) => { if (CLEAR.has(o.material)) o.material = CLEAR.get(o.material); });
     const box = new THREE.Box3().setFromObject(mesh);
     const center = box.getCenter(new THREE.Vector3());
     const sphere = box.getBoundingSphere(new THREE.Sphere());
