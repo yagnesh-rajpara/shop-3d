@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BOUNDS, EYE } from './room.js';
+import { SEATED_EYE, START } from './layout.js';
 
 const RADIUS = 0.34;
 const SPEED = 2.1;
@@ -17,14 +18,15 @@ export class Player {
     this.camera = camera;
     this.dom = dom;
     this.obstacles = obstacles;
-    this.yaw = 0;
+    this.yaw = START.yaw;
     this.pitch = 0;
-    this.pos = new THREE.Vector3(0, EYE, 5.4);
+    this.pos = new THREE.Vector3(START.x, EYE, START.z);
     this.keys = new Set();
     this.locked = false;
     this.frozen = false;
     this.dragLook = false;
     this.enabled = false;
+    this.seat = null;             // the chair the client is sitting on
     this.onSelect = null;         // (ndc: THREE.Vector2) => void
     this.canSelectAt = null;      // (ndc: THREE.Vector2) => string | null
     this.pointerNDC = new THREE.Vector2(0, 0);
@@ -115,6 +117,8 @@ export class Player {
         );
         if (this.canSelectAt?.(ndc)) {
           this.onSelect?.(ndc);
+        } else if (this._inspect?.active && !this.frozen) {
+          this.endInspect();
         } else if (!this.frozen && !this.dragLook) {
           dom.requestPointerLock?.()?.catch?.(() => {});
         }
@@ -131,7 +135,7 @@ export class Player {
       if (!this.enabled) return;
       for (const t of e.changedTouches) {
         if (t.clientX < innerWidth * 0.45 && !this._stick && !this.frozen) {
-          this._stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0 };
+          this._stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0, t0: performance.now(), moved: 0 };
           if (stickEl) {
             stickEl.style.display = 'block';
             stickEl.style.left = (t.clientX - 56) + 'px';
@@ -149,6 +153,7 @@ export class Player {
         if (this._stick && t.identifier === this._stick.id) {
           const dx = t.clientX - this._stick.ox, dy = t.clientY - this._stick.oy;
           const len = Math.hypot(dx, dy) || 1;
+          this._stick.moved = Math.max(this._stick.moved, len);
           const cl = Math.min(len, 44);
           this._stick.dx = (dx / len) * (cl / 44);
           this._stick.dy = (dy / len) * (cl / 44);
@@ -167,25 +172,34 @@ export class Player {
       }
       e.preventDefault();
     }, { passive: false });
-    dom.addEventListener('touchend', (e) => {
+    const restStick = () => {
+      this._stick = null;
+      if (stickEl) stickEl.removeAttribute('style');
+      if (nub) nub.style.transform = '';
+    };
+    const tap = (t) => {
+      const rect = dom.getBoundingClientRect();
+      this.onSelect?.(new THREE.Vector2(
+        ((t.clientX - rect.left) / rect.width) * 2 - 1,
+        -((t.clientY - rect.top) / rect.height) * 2 + 1
+      ));
+    };
+    const quick = (finger) => performance.now() - finger.t0 < 280 && finger.moved < 14;
+    const lift = (e) => {
+      const cancelled = e.type === 'touchcancel';
       for (const t of e.changedTouches) {
         if (this._stick && t.identifier === this._stick.id) {
-          this._stick = null;
-          if (stickEl) stickEl.style.display = 'none';
-          if (nub) nub.style.transform = '';
+          if (!cancelled && quick(this._stick)) tap(t);
+          restStick();
         } else if (this._look && t.identifier === this._look.id) {
-          if (performance.now() - this._look.t0 < 260 && this._look.moved < 14) {
-            const rect = dom.getBoundingClientRect();
-            const ndc = new THREE.Vector2(
-              ((t.clientX - rect.left) / rect.width) * 2 - 1,
-              -((t.clientY - rect.top) / rect.height) * 2 + 1
-            );
-            this.onSelect?.(ndc);
-          }
+          if (!cancelled && quick(this._look)) tap(t);
           this._look = null;
         }
       }
-    });
+    };
+    dom.addEventListener('touchend', lift);
+    dom.addEventListener('touchcancel', lift);   // a call or a swipe from the edge must not leave you walking
+    this.dropTouches = () => { restStick(); this._look = null; };
   }
 
   _turn(dx, dy) {
@@ -197,15 +211,29 @@ export class Player {
   reset() {
     this._glide = null;
     this._inspect = null;
-    this.pos.set(0, EYE, 5.4);
-    this.yaw = 0; this.pitch = 0;
+    this.seat = null;
+    this.pos.set(START.x, EYE, START.z);
+    this.yaw = START.yaw; this.pitch = 0;
   }
 
-  walkTo(x, z, yaw, pitch = 0) {
+  sit(seat) {
+    const glance = innerWidth < 700 && seat.zone !== 'lounge' ? 0.12 : 0;
+    this.walkTo(seat.x, seat.z, seat.yaw - glance, seat.pitch, seat.eye ?? SEATED_EYE);
+    this.seat = seat;
+  }
+
+  stand() {
+    if (!this.seat) return;
+    const { standX, standZ } = this.seat;
+    this.walkTo(standX, standZ, this.yaw, -0.15);
+  }
+
+  walkTo(x, z, yaw, pitch = 0, height = EYE) {
+    this.seat = null;
     this._inspect = null;
     this._glide = {
       fromPos: this.pos.clone(),
-      toPos: new THREE.Vector3(x, EYE, z),
+      toPos: new THREE.Vector3(x, height, z),
       fromYaw: this.yaw,
       toYaw: yaw,
       fromPitch: this.pitch,
@@ -216,7 +244,12 @@ export class Player {
   }
 
   inspect(camPos, lookTarget) {
-    this._glide = null;
+    if (this._glide) {            // finish the walk first, so a seat is not left half-way
+      this.pos.copy(this._glide.toPos);
+      this.yaw = this._glide.toYaw;
+      this.pitch = this._glide.toPitch;
+      this._glide = null;
+    }
     const off = camPos.clone().sub(lookTarget);
     const dist = Math.max(off.length(), 0.1);
     const baseYaw = Math.atan2(off.x, off.z);
@@ -280,6 +313,7 @@ export class Player {
     }
 
     if (this.frozen) { this.applyCamera(); return; }
+    if (this._stick && Math.hypot(this._stick.dx, this._stick.dy) > 0.3) this.endInspect();
 
     if (this._glide) {
       this._glide.t = Math.min(1, this._glide.t + dt / this._glide.dur);
@@ -299,6 +333,12 @@ export class Player {
       - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0)
       + (this._stick ? this._stick.dx : 0);
     const len = Math.hypot(fwd, strafe);
+    if (this.seat) {              // seated: any walk input stands up first
+      if (len > 0.3) this.stand();
+      this.applyCamera();
+      return;
+    }
+    this.pos.y += (EYE - this.pos.y) * Math.min(1, 10 * dt);
     if (len > 0.01) {
       const s = (SPEED * Math.min(len, 1) * dt) / (len || 1);
       const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);

@@ -1,220 +1,69 @@
 import * as THREE from 'three';
-import { rand } from './rng.js';
+import * as sets from './fx/textures.js';
 
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
-}
+const marbleSet = sets.marble();
+const plasterSet = sets.plaster();
+const boucleSet = sets.boucle();
+const velvetSet = sets.velvet();
+const brushedSet = sets.brushed();
+const travertineSet = sets.travertine();
 
-function toTexture(canvas, { srgb = true, rx = 1, ry = 1, aniso = 8 } = {}) {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(rx, ry);
-  tex.anisotropy = aniso;
-  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-// —— Procedural European White Oak PBR maps (color + bump + roughness) ——
-export function makeOakMaps(rx = 5, ry = 4) {
-  const [colC, col] = makeCanvas(1024, 1024);
-  const [bmpC, bmp] = makeCanvas(1024, 1024);
-  const [rghC, rgh] = makeCanvas(1024, 1024);
-
-  col.fillStyle = '#cfba97';
-  col.fillRect(0, 0, 1024, 1024);
-  bmp.fillStyle = '#909090';
-  bmp.fillRect(0, 0, 1024, 1024);
-  rgh.fillStyle = '#8e8e8e';
-  rgh.fillRect(0, 0, 1024, 1024);
-
-  const plankH = 128;
-  for (let row = 0; row < 8; row++) {
-    const y = row * plankH;
-    const off = (row % 2) * 290;
-    for (let x = -300; x < 1024; x += 340) {
-      const tone = Math.floor(rand() * 18) - 9;
-      const r = 208 + tone, g = 184 + Math.floor(tone * 0.85), b = 148 + Math.floor(tone * 0.7);
-      col.fillStyle = `rgb(${r},${g},${b})`;
-      col.fillRect(x + off, y, 337, plankH - 3);
-
-      const roughBase = 132 + Math.floor(rand() * 28);
-      rgh.fillStyle = `rgb(${roughBase},${roughBase},${roughBase})`;
-      rgh.fillRect(x + off, y, 337, plankH - 3);
-
-      // Beveled plank groove
-      col.strokeStyle = 'rgba(110,84,52,0.34)';
-      col.lineWidth = 3;
-      col.strokeRect(x + off + 1, y + 1, 335, plankH - 4);
-      bmp.strokeStyle = '#303030';
-      bmp.lineWidth = 3;
-      bmp.strokeRect(x + off + 1, y + 1, 335, plankH - 4);
-      rgh.strokeStyle = '#dcdcdc';
-      rgh.lineWidth = 3;
-      rgh.strokeRect(x + off + 1, y + 1, 335, plankH - 4);
-
-      // Fine wood grain fibers + subtle cathedral curves
-      for (let line = 0; line < 14; line++) {
-        const gy = y + 8 + rand() * (plankH - 16);
-        const alpha = 0.05 + rand() * 0.09;
-        col.strokeStyle = line % 4 === 0 ? `rgba(128,96,58,${alpha})` : `rgba(235,216,184,${alpha * 0.75})`;
-        col.lineWidth = 0.8 + rand() * 1.4;
-        col.beginPath();
-        col.moveTo(x + off + 4, gy);
-        col.bezierCurveTo(
-          x + off + 110, gy + (rand() - 0.5) * 14,
-          x + off + 225, gy + (rand() - 0.5) * 14,
-          x + off + 333, gy
-        );
-        col.stroke();
-
-        bmp.strokeStyle = line % 3 === 0 ? 'rgba(95,95,95,0.28)' : 'rgba(165,165,165,0.22)';
-        bmp.lineWidth = 1;
-        bmp.beginPath();
-        bmp.moveTo(x + off + 4, gy);
-        bmp.lineTo(x + off + 333, gy);
-        bmp.stroke();
-      }
-    }
-  }
-
-  return {
-    map: toTexture(colC, { srgb: true, rx, ry }),
-    bumpMap: toTexture(bmpC, { srgb: false, rx, ry }),
-    roughnessMap: toTexture(rghC, { srgb: false, rx, ry }),
-  };
-}
-
-// —— Procedural Travertine / Warm Marble PBR maps ——
-function makeTravertineMaps() {
-  const [colC, col] = makeCanvas(512, 512);
-  const [bmpC, bmp] = makeCanvas(512, 512);
-  const [rghC, rgh] = makeCanvas(512, 512);
-
-  col.fillStyle = '#ddd4c5';
-  col.fillRect(0, 0, 512, 512);
-  bmp.fillStyle = '#888888';
-  bmp.fillRect(0, 0, 512, 512);
-  rgh.fillStyle = '#929292';
-  rgh.fillRect(0, 0, 512, 512);
-
-  // Horizontal sedimentary travertine veins
-  for (let i = 0; i < 65; i++) {
-    const y = rand() * 512;
-    const h = 2 + rand() * 14;
-    const dark = rand() > 0.45;
-    col.fillStyle = dark ? `rgba(176,162,140,${0.08 + rand() * 0.14})` : `rgba(248,244,236,${0.12 + rand() * 0.18})`;
-    col.fillRect(0, y, 512, h);
-
-    bmp.fillStyle = dark ? 'rgba(105,105,105,0.2)' : 'rgba(155,155,155,0.16)';
-    bmp.fillRect(0, y, 512, h);
-    rgh.fillStyle = dark ? 'rgba(175,175,175,0.25)' : 'rgba(110,110,110,0.25)';
-    rgh.fillRect(0, y, 512, h);
-  }
-
-  // Organic mineral streaks
-  for (let i = 0; i < 24; i++) {
-    const y0 = rand() * 512;
-    col.strokeStyle = `rgba(152,135,112,${0.14 + rand() * 0.16})`;
-    col.lineWidth = 0.8 + rand() * 1.8;
-    col.beginPath();
-    col.moveTo(0, y0);
-    col.bezierCurveTo(170, y0 + (rand() - 0.5) * 26, 340, y0 + (rand() - 0.5) * 26, 512, y0);
-    col.stroke();
-  }
-
-  return {
-    map: toTexture(colC, { srgb: true, rx: 1.5, ry: 1.5 }),
-    bumpMap: toTexture(bmpC, { srgb: false, rx: 1.5, ry: 1.5 }),
-    roughnessMap: toTexture(rghC, { srgb: false, rx: 1.5, ry: 1.5 }),
-  };
-}
-
-// —— Procedural Venetian Lime Plaster maps ——
-function makePlasterMaps() {
-  const [colC, col] = makeCanvas(512, 512);
-  const [bmpC, bmp] = makeCanvas(512, 512);
-
-  col.fillStyle = '#efeae0';
-  col.fillRect(0, 0, 512, 512);
-  bmp.fillStyle = '#808080';
-  bmp.fillRect(0, 0, 512, 512);
-
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * 512, y = rand() * 512, r = 8 + rand() * 28;
-    const warm = rand() > 0.5;
-    col.fillStyle = warm ? 'rgba(225,216,200,0.06)' : 'rgba(252,249,244,0.06)';
-    col.beginPath(); col.arc(x, y, r, 0, Math.PI * 2); col.fill();
-    bmp.fillStyle = warm ? 'rgba(115,115,115,0.08)' : 'rgba(142,142,142,0.08)';
-    bmp.beginPath(); bmp.arc(x, y, r, 0, Math.PI * 2); bmp.fill();
-  }
-
-  return {
-    map: toTexture(colC, { srgb: true, rx: 3, ry: 2, aniso: 4 }),
-    bumpMap: toTexture(bmpC, { srgb: false, rx: 3, ry: 2, aniso: 4 }),
-  };
-}
-
-// —— Procedural Cream Bouclé Fabric maps ——
-function makeBoucleMaps() {
-  const [colC, col] = makeCanvas(256, 256);
-  const [bmpC, bmp] = makeCanvas(256, 256);
-
-  col.fillStyle = '#ece5d8';
-  col.fillRect(0, 0, 256, 256);
-  bmp.fillStyle = '#808080';
-  bmp.fillRect(0, 0, 256, 256);
-
-  for (let i = 0; i < 1800; i++) {
-    const x = rand() * 256, y = rand() * 256, rad = 1 + rand() * 2.2;
-    const light = rand() > 0.45;
-    col.fillStyle = light ? 'rgba(255,252,245,0.35)' : 'rgba(198,186,166,0.28)';
-    col.beginPath(); col.arc(x, y, rad, 0, Math.PI * 2); col.fill();
-    bmp.fillStyle = light ? 'rgba(205,205,205,0.35)' : 'rgba(60,60,60,0.35)';
-    bmp.beginPath(); bmp.arc(x, y, rad, 0, Math.PI * 2); bmp.fill();
-  }
-
-  return {
-    map: toTexture(colC, { srgb: true, rx: 4, ry: 4, aniso: 4 }),
-    bumpMap: toTexture(bmpC, { srgb: false, rx: 4, ry: 4, aniso: 4 }),
-  };
-}
-
-const trav = makeTravertineMaps();
-const plaster = makePlasterMaps();
-const boucle = makeBoucleMaps();
-const oakAccent = makeOakMaps(2, 2);
+const std = (set, opts, normal = 1) => new THREE.MeshStandardMaterial({
+  ...set, ...opts, normalScale: new THREE.Vector2(normal, normal),
+});
+// relief and roughness only: the material keeps its own flat colour
+const detail = ({ normalMap, roughnessMap }) => ({ normalMap, roughnessMap });
 
 // Shared materials — one instance each, reused across the whole boutique.
 export const MAT = {
-  gold: new THREE.MeshStandardMaterial({ color: 0xd6b16b, metalness: 1, roughness: 0.2, envMapIntensity: 1.45 }),
-  roseGold: new THREE.MeshStandardMaterial({ color: 0xd8977a, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
-  whiteGold: new THREE.MeshStandardMaterial({ color: 0xeae6de, metalness: 1, roughness: 0.16, envMapIntensity: 1.45 }),
-  brass: new THREE.MeshStandardMaterial({ color: 0xb18950, metalness: 0.94, roughness: 0.28, envMapIntensity: 1.25 }),
+  gold: std(detail(brushedSet), { color: 0xd6b16b, metalness: 1, roughness: 0.24, envMapIntensity: 1.45 }, 0.25),
+  roseGold: std(detail(brushedSet), { color: 0xd8977a, metalness: 1, roughness: 0.26, envMapIntensity: 1.4 }, 0.25),
+  whiteGold: std(detail(brushedSet), { color: 0xeae6de, metalness: 1, roughness: 0.2, envMapIntensity: 1.45 }, 0.2),
+  brass: std(detail(brushedSet), { color: 0xb18950, metalness: 0.94, roughness: 0.34, envMapIntensity: 1.25 }, 0.4),
   silver: new THREE.MeshStandardMaterial({ color: 0xd9d9de, metalness: 1, roughness: 0.24 }),
-  velvet: new THREE.MeshStandardMaterial({ color: 0x1e2b24, roughness: 0.92 }),
-  velvetDark: new THREE.MeshStandardMaterial({ color: 0x1c221f, roughness: 0.92 }),
-  lacquer: new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.28, metalness: 0.04 }),
-  stone: new THREE.MeshStandardMaterial({
-    map: trav.map, bumpMap: trav.bumpMap, bumpScale: 0.006,
-    roughnessMap: trav.roughnessMap, roughness: 0.62, metalness: 0.02,
+  velvet: std(velvetSet, { color: 0x1e2b24, roughness: 1 }, 0.6),
+  velvetDark: std(velvetSet, { color: 0x1c221f, roughness: 1 }, 0.6),
+  lacquer: std(detail(plasterSet), { color: 0xf7f4ee, roughness: 0.32, metalness: 0.04 }, 0.12),
+  stone: std(travertineSet, { roughness: 1, metalness: 0.02 }, 0.7),
+  boucle: std(boucleSet, { roughness: 1 }, 1.3),
+  wall: std(plasterSet, { roughness: 1, emissive: 0x2c2c2c }, 0.35),
+  // the same veined marble as the floor, lighter and polished, for counter and table tops
+  counterTop: new THREE.MeshStandardMaterial({
+    // the map is shared with the floor but stretched to suit long, narrow tops
+    map: Object.assign(marbleSet.map.clone(), { repeat: new THREE.Vector2(6, 0.35) }),
+    color: 0xffffff, emissive: 0x1c1b1a, roughness: 0.14, envMapIntensity: 1.3,
   }),
-  oakPanel: new THREE.MeshStandardMaterial({
-    map: oakAccent.map, bumpMap: oakAccent.bumpMap, bumpScale: 0.008,
-    roughnessMap: oakAccent.roughnessMap, roughness: 0.58, metalness: 0.03,
-  }),
-  boucle: new THREE.MeshStandardMaterial({
-    map: boucle.map, bumpMap: boucle.bumpMap, bumpScale: 0.012,
-    roughness: 0.92,
-  }),
-  mirror: new THREE.MeshStandardMaterial({ color: 0xcfd6d8, metalness: 1, roughness: 0.06 }),
-  wall: new THREE.MeshStandardMaterial({
-    map: plaster.map, bumpMap: plaster.bumpMap, bumpScale: 0.004,
-    roughness: 0.9,
-  }),
-  ceiling: new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.95 }),
+  floor: std({ map: marbleSet.map, normalMap: marbleSet.normalMap }, { roughness: 1, metalness: 0.1, envMapIntensity: 1.2 }, 0.2),
+  ceiling: new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.95, emissive: 0x8d8c89 }),
+  charcoal: std(detail(plasterSet), { color: 0x63666c, roughness: 0.75 }, 0.4),
+  blackMetal: new THREE.MeshStandardMaterial({ color: 0x17161a, metalness: 0.6, roughness: 0.35 }),
+  // brighter than white so the bloom pass picks up lamps and coves
+  glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe9bf).multiplyScalar(3) }),
 };
+
+// A studio of small bright lamps on a dim backdrop: what makes a cut stone flash.
+// It is a plain canvas, so the store and the close-up viewers can all share it.
+function sparkleMap() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, '#d9dde8');
+  sky.addColorStop(0.45, '#6d6a70');
+  sky.addColorStop(1, '#b7a78c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 137.5) % 512, y = 14 + ((i * 61) % 190), r = 2 + (i % 5) * 2.2;
+    ctx.fillStyle = i % 4 === 0 ? '#1d1c22' : i % 7 === 0 ? '#ffe2b0' : '#ffffff';
+    ctx.fillRect(x, y, r * 2, r);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const SPARKLE = sparkleMap();
 
 // Gems — high-clarity faceted physical materials for sharp sparkle.
 function gem(color, opts = {}) {
@@ -222,16 +71,19 @@ function gem(color, opts = {}) {
     color, metalness: 0.05, roughness: 0.01,
     ior: 2.3, reflectivity: 1.0,
     clearcoat: 1, clearcoatRoughness: 0.01,
+    envMap: SPARKLE,
+    vertexColors: true,     // per-facet light and dark, see jewelry.js
     envMapIntensity: 2.2,
     ...opts,
   });
 }
 export const GEMS = {
-  diamond: gem(0xffffff, { color: 0xf9fbff, envMapIntensity: 2.6 }),
-  sapphire: gem(0x1638b5, { envMapIntensity: 2.0 }),
-  emerald: gem(0x14945a, { envMapIntensity: 2.0 }),
-  morganite: gem(0xf09eb2, { envMapIntensity: 2.0 }),
-  onyx: new THREE.MeshPhysicalMaterial({ color: 0x0d0d12, metalness: 0.25, roughness: 0.08, clearcoat: 1, envMapIntensity: 1.6 }),
+  diamond: gem(0xffffff, { color: 0xf4f8ff, envMapIntensity: 2.1, metalness: 0.75, roughness: 0.02, clearcoat: 0.3 }),
+  sapphire: gem(0x1638b5, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  emerald: gem(0x14945a, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  ruby: gem(0xa3102f, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  morganite: gem(0xf09eb2, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  onyx: new THREE.MeshPhysicalMaterial({ color: 0x060608, metalness: 0, roughness: 0.12, clearcoat: 0.4, envMapIntensity: 0.35 }),
   topaz: gem(0xdbeefa, { envMapIntensity: 2.2 }),
   pearl: new THREE.MeshPhysicalMaterial({ color: 0xf6f1e7, metalness: 0, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.18, iridescence: 0.65 }),
 };

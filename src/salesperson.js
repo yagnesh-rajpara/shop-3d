@@ -1,13 +1,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildAnatomicalHuman } from './humanBuilder.js';
+import { addFresnel, addScatter } from './fx/surface.js';
+import { createFace, addMouthShadow } from './face.js';
+import { SECTIONS, STAFF_CORNER, staffSpot, toWorld } from './layout.js';
+
+const behindCounter = (section, u = 0) => {
+  const at = staffSpot(section, u);
+  const front = toWorld(section, u, 3);
+  return { pos: new THREE.Vector3(at.x, 0, at.z), look: new THREE.Vector3(front.x, 1.3, front.z) };
+};
+const [rings, earrings, bangles, bridal, necklaces] = SECTIONS;
 
 export const SALESPERSON_SPOTS = {
-  entrance: { pos: new THREE.Vector3(1.15, 0, 3.2), look: new THREE.Vector3(0, 1.5, 5.4) },
-  rings: { pos: new THREE.Vector3(-1.7, 0, -0.35), look: new THREE.Vector3(-3.1, 1.0, -0.6) },
-  island2: { pos: new THREE.Vector3(1.7, 0, -0.35), look: new THREE.Vector3(3.1, 1.0, -0.6) },
-  necklaces: { pos: new THREE.Vector3(7.35, 0, -1.6), look: new THREE.Vector3(8.2, 1.25, -0.4) },
-  lounge: { pos: new THREE.Vector3(-4.85, 0, 3.0), look: new THREE.Vector3(-6.1, 0.8, 4.0) },
+  entrance: behindCounter(earrings, 0.9),
+  rings: behindCounter(rings),
+  earrings: behindCounter(earrings),
+  bangles: behindCounter(bangles),
+  bridal: behindCounter(bridal),
+  necklaces: behindCounter(necklaces, 0.27),   // between two busts
+  lounge: behindCounter(rings, -1.6),
 };
 
 function lerpAngle(a, b, t) {
@@ -21,6 +33,9 @@ function lerpAngle(a, b, t) {
 function damp(cur, target, lambda, dt) {
   return cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 }
+
+// lets the welcome screen show how far the model has loaded
+const tell = (type, detail) => window.dispatchEvent(new CustomEvent(type, { detail }));
 
 export function createSalesperson(scene) {
   const root = new THREE.Group();
@@ -50,6 +65,8 @@ export function createSalesperson(scene) {
   let glbBones = null;
   let glbHipsBaseY = 0.95;
   let glbMixer = null, glbActions = {}, activeGlbAction = null;
+  let glbNeck = null, glbHead = null;
+  let face = null, headYaw = 0, clock = 0;
 
   function playGlbState(name) {
     if (!glbMixer) return;
@@ -63,7 +80,7 @@ export function createSalesperson(scene) {
   fetch('./models/manifest.json')
     .then((r) => (r.ok ? r.json() : null))
     .then((cfg) => {
-      if (!cfg?.url) return;
+      if (!cfg?.url) { tell('alex-ready'); return; }
       body.visible = false;
       const loader = new GLTFLoader();
       loader.load(cfg.url, (gltf) => {
@@ -81,7 +98,17 @@ export function createSalesperson(scene) {
           if (o.isMesh) {
             o.castShadow = true;
             o.receiveShadow = true;
-            if (o.material) o.material.envMapIntensity = 0.42;
+            o.layers.set(2);          // skips the reflection renders
+            if (o.material) {
+              o.material.envMapIntensity = 0.42;
+              addScatter(o.material, { skinOnly: true, strength: 0.3 });
+              addFresnel(o.material, { color: 0xbfd4ff, power: 3.5, intensity: 0.12 });
+              if (o.material.map) o.material.map.anisotropy = 8;
+              if (o.morphTargetDictionary) {
+                face = createFace(o);
+                addMouthShadow(o.material, o);
+              }
+            }
           }
         });
 
@@ -102,18 +129,25 @@ export function createSalesperson(scene) {
           boneMap.RightArm.rotation.z = 0.54;
         } else if (gltf.animations?.length) {
           glbMixer = new THREE.AnimationMixer(model);
+          glbNeck = boneMap.Neck || null;
+          glbHead = boneMap.Head || null;
           for (const clip of gltf.animations) {
             const n = clip.name.toLowerCase();
             if (n.includes('walk') || n.includes('run')) glbActions.walk = glbMixer.clipAction(clip);
             else if (n.includes('wave') || n.includes('greet')) glbActions.wave = glbMixer.clipAction(clip);
-            else if (n.includes('point') || n.includes('talk') || n.includes('present')) glbActions.present = glbMixer.clipAction(clip);
+            else if (n.includes('talk')) glbActions.speak = glbMixer.clipAction(clip);
+            else if (n.includes('point') || n.includes('present')) glbActions.present = glbMixer.clipAction(clip);
             else if (n.includes('idle') || !glbActions.idle) glbActions.idle = glbMixer.clipAction(clip);
           }
           playGlbState(state);
         }
-      }, undefined, () => { body.visible = true; });
+        // Skinned bounds are cached from the rest pose; a raised arm must not get the mesh culled.
+        model.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+        tell('alex-ready');
+      }, (e) => { if (e.total) tell('alex-progress', e.loaded / e.total); },
+      () => { body.visible = true; tell('alex-ready'); });
     })
-    .catch(() => { body.visible = true; });
+    .catch(() => { body.visible = true; tell('alex-ready'); });
 
   root.rotation.y = Math.atan2(targetLook.x - root.position.x, targetLook.z - root.position.z);
 
@@ -122,7 +156,7 @@ export function createSalesperson(scene) {
   }
 
   function speak() {
-    if (state !== 'walk' && state !== 'wave') { state = 'speak'; stateTime = 0; playGlbState('present'); }
+    if (state !== 'walk' && state !== 'wave') { state = 'speak'; stateTime = 0; playGlbState(glbActions.speak ? 'speak' : 'present'); }
   }
 
   function present(lookAtPos) {
@@ -142,13 +176,10 @@ export function createSalesperson(scene) {
       return;
     }
 
-    queue = [];
-    const crossesCenter = (cur.z < 1.1 && destPos.z < 1.1 && Math.abs(cur.x - destPos.x) > 2.2);
-    if (crossesCenter) {
-      queue.push(new THREE.Vector3(cur.x * 0.45, 0, 1.5));
-      queue.push(new THREE.Vector3(destPos.x * 0.55, 0, 1.5));
-    }
-    queue.push(destPos.clone().setY(0));
+    queue = [destPos.clone().setY(0)];
+    // moving between the two arms of the L goes round the corner, not through the counter
+    const onNorth = (v) => v.z < STAFF_CORNER.z + 0.4;
+    if (onNorth(cur) !== onNorth(destPos)) queue.unshift(new THREE.Vector3(STAFF_CORNER.x, 0, STAFF_CORNER.z));
     state = 'walk'; stateTime = 0;
     playGlbState('walk');
   }
@@ -449,9 +480,31 @@ export function createSalesperson(scene) {
     }
   }
 
+  // Clip-driven model: end timed gestures, and turn the head (the clips leave Neck and Head free).
+  function updateClipModel(dt, playerPos) {
+    glbMixer.update(dt);
+    const duration = { wave: 3.2, present: 4.0, speak: 2.4 }[state];
+    if (duration && stateTime > duration) { state = 'idle'; playGlbState('idle'); }
+
+    let headRel = 0;
+    if (playerPos && state !== 'walk') {
+      const toPlayerYaw = Math.atan2(playerPos.x - root.position.x, playerPos.z - root.position.z);
+      const rel = lerpAngle(0, toPlayerYaw - root.rotation.y, 1);
+      headRel = Math.max(-0.65, Math.min(0.65, rel));
+    }
+    clock += dt;
+    headYaw = damp(headYaw, headRel, 6, dt);
+    const talk = face ? face.update(dt, state) : 0;
+    // the head is never perfectly still: it drifts, and nods along while speaking
+    const drift = Math.sin(clock * 0.63) * 0.035 + Math.sin(clock * 1.7) * 0.012;
+    const nod = talk * Math.sin(clock * 5.3) * 0.045;
+    if (glbNeck) glbNeck.rotation.set(nod * 0.4, headYaw * 0.4 + drift * 0.4, 0);
+    if (glbHead) glbHead.rotation.set(nod * 0.6 + Math.sin(clock * 0.9) * 0.012, headYaw * 0.6 + drift * 0.6, Math.sin(clock * 0.47) * 0.025);
+  }
+
   function update(dt, playerPos) {
     stateTime += dt;
-    if (glbMixer) glbMixer.update(dt);
+    if (glbMixer) updateClipModel(dt, playerPos);
 
     if (state === 'walk' && queue.length) {
       const wp = queue[0];
@@ -521,5 +574,11 @@ export function createSalesperson(scene) {
     if (body.visible) animateHuman(dt, playerPos);
   }
 
-  return { root, hitMesh, wave, speak, present, walkTo, update };
+  // Move the mouth for as long as a line of this length takes to say.
+  function say(text) {
+    face?.say(text);
+    speak();
+  }
+
+  return { root, hitMesh, wave, speak, say, present, walkTo, update };
 }

@@ -1,213 +1,247 @@
 import * as THREE from 'three';
-import { MAT, GLASS, GEMS } from './materials.js';
-import { makeRing, makeProductMesh, makeLabel } from './jewelry.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MAT, GLASS } from './materials.js';
+import { oliveTree } from './fx/fractalTree.js';
+import { valueNoise } from './fx/noise.js';
+import { Q } from './fx/quality.js';
+import { mergeGroup } from './fx/merge.js';
+import { makeProductMesh, makeLabel, atDistance } from './jewelry.js';
+import { detailOnDemand } from './fx/detail.js';
+import { zoneOf } from './products.js';
+import { COUNTER, ARMS, SECTIONS, SEATS, SOFAS, toWorld } from './layout.js';
 
-// —— Display island: white lacquer base + brass reveal + crystal glass + velvet tray ——
-function makeIsland(w = 1.9, d = 0.95) {
+const lathe = (profile, segments = 48) => new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), segments);
+
+// —— Long service counter: fluted charcoal front, veined marble top, gold inlay, light lines ——
+function makeCounter({ x, z, ry, length: w }) {
   const g = new THREE.Group();
-  const baseH = 0.86;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, baseH - 0.04, d), MAT.lacquer);
-  base.position.y = (baseH - 0.04) / 2;
-  base.castShadow = true; base.receiveShadow = true;
-  const reveal = new THREE.Mesh(new THREE.BoxGeometry(w - 0.03, 0.018, d - 0.03), MAT.brass);
-  reveal.position.y = baseH - 0.032;
-  const capTop = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, d), MAT.lacquer);
-  capTop.position.y = baseH - 0.012;
-  capTop.castShadow = true; capTop.receiveShadow = true;
-  const kick = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.05, d - 0.06), MAT.brass);
-  kick.position.y = 0.025;
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.03, d - 0.16), MAT.velvet);
-  tray.position.y = baseH + 0.015;
-  tray.receiveShadow = true;
-  const glassH = 0.42;
-  const glassGeo = new THREE.BoxGeometry(w - 0.05, glassH, d - 0.05);
-  const glass = new THREE.Mesh(glassGeo, GLASS);
-  glass.position.y = baseH + 0.03 + glassH / 2;
-  const edges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(glassGeo),
-    new THREE.LineBasicMaterial({ color: 0xa9834f, transparent: true, opacity: 0.45 })
-  );
-  edges.position.copy(glass.position);
-  g.add(base, reveal, capTop, kick, tray, glass, edges);
-  return { group: g, topY: baseH + 0.03, w, d };
-}
-
-// —— Pedestal vitrine: travertine column + glass cylinder + illuminated brass cap ——
-function makeVitrine() {
-  const g = new THREE.Group();
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 28), MAT.brass);
-  plinth.position.y = 0.02;
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.98, 28), MAT.stone);
-  col.position.y = 0.51;
-  col.castShadow = true; col.receiveShadow = true;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.008, 8, 40), MAT.brass);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 1.0;
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.015, 28), MAT.lacquer);
-  disc.position.y = 1.012;
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.52, 28, 1, true), GLASS);
-  glass.position.y = 1.02 + 0.26;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.025, 28), MAT.brass);
-  cap.position.y = 1.56;
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(0.12, 0.17, 28),
-    new THREE.MeshBasicMaterial({ color: 0xfff0cf, side: THREE.DoubleSide })
-  );
-  halo.rotation.x = Math.PI / 2;
-  halo.position.y = 1.546;
-  g.add(plinth, col, rim, disc, glass, cap, halo);
-  return { group: g, disc };
-}
-
-// —— Reception desk (south-east): fluted oak front + travertine top + brass lamp & props ——
-function makeDesk() {
-  const g = new THREE.Group();
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.06, 0.62), MAT.stone);
-  counter.position.y = 0.98;
-  counter.castShadow = true; counter.receiveShadow = true;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.92, 0.5), MAT.lacquer);
-  body.position.y = 0.48;
-  body.castShadow = true; body.receiveShadow = true;
-
-  // Fluted oak front slats
-  for (let i = -14; i <= 14; i++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.84, 0.024), MAT.oakPanel);
-    slat.position.set(i * 0.054, 0.45, 0.256);
-    slat.castShadow = true;
-    g.add(slat);
+  const { depth, height } = COUNTER;
+  const add = (bw, bh, bd, mat, px, py, pz = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    mesh.position.set(px, py, pz);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  const front = depth / 2 - 0.047;
+  add(w, height - 0.06, depth - 0.1, MAT.charcoal, 0, (height - 0.06) / 2);
+  add(w + 0.08, 0.045, depth, MAT.counterTop, 0, height - 0.0225);
+  add(w + 0.09, 0.012, depth + 0.012, MAT.gold, 0, height - 0.051);
+  add(w - 0.04, 0.012, 0.012, MAT.glow, 0, height - 0.07, front + 0.012);   // light under the lip
+  add(w - 0.04, 0.01, 0.012, MAT.glow, 0, 0.074, front + 0.012);            // and along the plinth
+  add(w + 0.02, 0.05, 0.02, MAT.gold, 0, 0.025, front + 0.025);
+  add(w + 0.02, 0.016, 0.02, MAT.gold, 0, 0.705, front + 0.026);
+  const bays = Math.round(w / 1.4);
+  for (let i = 0; i <= bays; i++) {
+    const px = -w / 2 + 0.02 + (i / bays) * (w - 0.04);
+    add(0.03, height - 0.14, 0.014, MAT.gold, px, (height - 0.06) / 2, front + 0.036);
   }
-
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.035, 0.52), MAT.brass);
-  band.position.y = 0.91;
-
-  // Sculpted brass mushroom desk lamp
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.02, 20), MAT.brass);
-  lampBase.position.set(0.55, 1.02, 0.08);
-  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 12), MAT.brass);
-  lampStem.position.set(0.55, 1.14, 0.08);
-  const lampDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    MAT.brass
-  );
-  lampDome.position.set(0.55, 1.24, 0.08);
-  lampDome.castShadow = true;
-  const lampGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.095, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffe8bd, side: THREE.DoubleSide })
-  );
-  lampGlow.rotation.x = Math.PI / 2;
-  lampGlow.position.set(0.55, 1.235, 0.08);
-
-  // Leather presentation pad & small ceramic vase
-  const blotter = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.008, 0.28), MAT.velvetDark);
-  blotter.position.set(-0.08, 1.014, 0.02);
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 0.14, 16), MAT.lacquer);
-  vase.position.set(-0.56, 1.08, 0.08);
-  vase.castShadow = true;
-
-  g.add(counter, body, band, lampBase, lampStem, lampDome, lampGlow, blotter, vase);
-  return g;
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  return mergeGroup(g);
 }
 
-// —— Curved Bouclé Loveseat Sofa (faces +Z) ——
-function makeSofa() {
+// —— Glass showcase on the counter: velvet bed, gold frame and posts, hidden light ——
+function makeShowcase(w, d, h) {
   const g = new THREE.Group();
-  // Brass plinth frame + legs
-  for (const [lx, lz] of [[-0.58, 0.28], [0.58, 0.28], [-0.58, -0.26], [0.58, -0.26]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.18, 10), MAT.brass);
-    leg.position.set(lx, 0.09, lz);
-    leg.castShadow = true;
-    g.add(leg);
-  }
-  const baseFrame = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.68), MAT.brass);
-  baseFrame.position.set(0, 0.2, 0);
-
-  // Plush bouclé seat cushion
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.18, 0.66), MAT.boucle);
-  seat.position.set(0, 0.32, 0.02);
-  seat.castShadow = true; seat.receiveShadow = true;
-
-  // Curved wraparound bolster backrest & armrests
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.36, 0.16), MAT.boucle);
-  back.position.set(0, 0.56, -0.26);
-  back.castShadow = true; back.receiveShadow = true;
-
+  const add = (bw, bh, bd, mat, px, py, pz) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    mesh.position.set(px, py, pz);
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  };
+  add(w, 0.018, d, MAT.velvet, 0, 0.009, 0);
   for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.64), MAT.boucle);
-    arm.position.set(s * 0.61, 0.52, -0.02);
-    arm.castShadow = true;
-    // Accent bolster pillow
-    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.09), MAT.velvet);
-    pillow.position.set(s * 0.44, 0.52, -0.1);
-    pillow.rotation.set(-0.2, s * -0.35, s * 0.15);
-    pillow.castShadow = true;
-    g.add(arm, pillow);
+    add(w + 0.016, 0.022, 0.012, MAT.gold, 0, 0.011, s * (d / 2 + 0.002));
+    add(0.012, 0.022, d + 0.016, MAT.gold, s * (w / 2 + 0.002), 0.011, 0);
+    add(w, 0.008, 0.008, MAT.gold, 0, 0.02 + h, s * d / 2);
+    add(0.008, 0.008, d, MAT.gold, s * w / 2, 0.02 + h, 0);
+    for (const t of [-1, 1]) add(0.008, h, 0.008, MAT.gold, s * w / 2, 0.02 + h / 2, t * d / 2);
   }
-
-  g.add(baseFrame, seat, back);
-  return g;
+  add(w - 0.06, 0.004, 0.008, MAT.glow, 0, 0.02 + h - 0.007, -d / 2 + 0.008);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), GLASS);
+  glass.position.y = 0.02 + h / 2;
+  g.add(glass);
+  return mergeGroup(g);
 }
 
-// —— Lounge chair (bouclé upholstery + brass pedestal) ——
-function makeChair() {
+// One continuous padded band curving round the sitter, extruded from its outline seen from above.
+function curvedBack() {
+  const inner = 0.228, outer = 0.285, mid = (inner + outer) / 2, cap = (outer - inner) / 2;
+  const half = Math.PI * 0.56, back = -Math.PI / 2;          // shape -y becomes the chair's +z
+  const from = back - half, to = back + half;
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, outer, from, to, false);
+  shape.absarc(Math.cos(to) * mid, Math.sin(to) * mid, cap, to, to + Math.PI, false);
+  shape.absarc(0, 0, inner, to, from, true);
+  shape.absarc(Math.cos(from) * mid, Math.sin(from) * mid, cap, from + Math.PI, from + Math.PI * 2, false);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.13, curveSegments: 40, bevelEnabled: true, bevelThickness: 0.028, bevelSize: 0.022, bevelSegments: 5,
+  });
+  geo.rotateX(-Math.PI / 2);
+  // smooth the facets the extrusion leaves behind, so it reads as upholstery
+  geo.deleteAttribute('normal');
+  geo.deleteAttribute('uv');
+  const soft = mergeVertices(geo, 1e-4);
+  soft.computeVertexNormals();
+  const count = soft.attributes.position.count, coords = new Float32Array(count * 2), pos = soft.attributes.position;
+  for (let i = 0; i < count; i++) coords.set([Math.atan2(pos.getX(i), pos.getZ(i)) * 0.26, pos.getY(i)], i * 2);
+  soft.setAttribute('uv', new THREE.BufferAttribute(coords, 2));
+  return soft;
+}
+
+// —— Counter chair: round cushioned seat, curved padded back on black posts, gold feet ——
+function makeCounterChair() {
   const g = new THREE.Group();
-  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.11, 24), MAT.boucle);
-  seat.position.y = 0.42;
-  const back = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.42, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84), MAT.boucle);
-  back.position.y = 0.68;
-  back.material.side = THREE.DoubleSide;
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.38, 12), MAT.brass);
-  leg.position.y = 0.19;
-  const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.015, 20), MAT.brass);
-  basePlate.position.y = 0.008;
-  seat.castShadow = back.castShadow = true;
-  g.add(seat, back, leg, basePlate);
-  return g;
+  const part = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  const rod = (from, to, radius, mat) => {
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const mesh = part(new THREE.CylinderGeometry(radius, radius, dir.length(), 16), mat, 0, 0, 0);
+    mesh.position.addVectors(from, to).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // seat: a plump cushion on a dark base ring with a gold bead
+  part(lathe([[0.001, 0], [0.21, 0], [0.245, 0.008], [0.25, 0.03], [0.001, 0.032]]), MAT.blackMetal, 0, 0.5, 0);
+  part(lathe([[0.001, 0], [0.235, 0], [0.262, 0.02], [0.266, 0.05], [0.248, 0.082], [0.19, 0.098], [0.001, 0.104]]), MAT.boucle, 0, 0.53, 0);
+  part(new THREE.TorusGeometry(0.253, 0.006, 10, 64), MAT.gold, 0, 0.53, 0).rotation.x = Math.PI / 2;
+
+  // back: the padded band, with a gap above the seat
+  part(curvedBack(), MAT.boucle, 0, 0.745, 0);
+
+  // legs; the rear pair runs on up into the back, with a third post behind the spine
+  for (const side of [-1, 1]) {
+    rod(V(side * 0.215, 0.045, -0.19), V(side * 0.17, 0.52, -0.15), 0.017, MAT.blackMetal);
+    rod(V(side * 0.245, 0.045, 0.205), V(side * 0.215, 0.52, 0.14), 0.017, MAT.blackMetal);
+    rod(V(side * 0.215, 0.52, 0.14), V(side * 0.228, 0.77, 0.12), 0.016, MAT.blackMetal);
+    for (const [x, z] of [[0.217, -0.193], [0.248, 0.21]]) {
+      part(new THREE.CylinderGeometry(0.018, 0.013, 0.07, 16), MAT.gold, side * x, 0.035, z);
+    }
+  }
+  rod(V(0, 0.52, 0.22), V(0, 0.77, 0.255), 0.016, MAT.blackMetal);
+  part(new THREE.TorusGeometry(0.24, 0.008, 10, 64), MAT.gold, 0, 0.2, 0.01).rotation.x = Math.PI / 2;
+  return mergeGroup(g);
 }
 
-// —— Small travertine lounge table with art books & vessel ——
+// Rounded cushion whose surface is displaced a little by noise, so upholstery is not dead flat.
+function cushion(w, h, d) {
+  const geo = new RoundedBoxGeometry(w, h, d, 4, Math.min(w, h, d) * 0.3);
+  if (!Q.displacement) return geo;
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = (valueNoise((x + y * 0.7) * 0.9 + 0.5, (z + y * 0.4) * 0.9 + 0.5, 9, 5) - 0.5) * 0.016;
+    p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
+  }
+  return geo;
+}
+
+// —— Channel-tufted sofa of any width (faces +Z) on a gold plinth ——
+function makeSofa(width = 2.4) {
+  const g = new THREE.Group();
+  const put = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  put(new RoundedBoxGeometry(width - 0.08, 0.05, 0.74, 2, 0.02), MAT.gold, 0, 0.1, 0);
+  put(cushion(width, 0.2, 0.82), MAT.boucle, 0, 0.24, 0);
+  const inner = width - 0.34;
+  const seats = Math.max(2, Math.round(width / 0.9));
+  for (let i = 0; i < seats; i++) {
+    const sw = inner / seats;
+    put(cushion(sw - 0.012, 0.15, 0.62), MAT.boucle, -inner / 2 + sw * (i + 0.5), 0.4, 0.07);
+  }
+  const channels = Math.round(inner / 0.17);
+  for (let i = 0; i < channels; i++) {
+    const cw = inner / channels;
+    const roll = put(new THREE.CapsuleGeometry(cw * 0.52, 0.34, 6, 14), MAT.boucle, -inner / 2 + cw * (i + 0.5), 0.6, -0.29);
+    roll.rotation.x = -0.09;
+  }
+  for (const s of [-1, 1]) {
+    put(cushion(0.17, 0.3, 0.8), MAT.boucle, s * (width / 2 - 0.085), 0.42, 0);
+    put(new THREE.CapsuleGeometry(0.098, 0.62, 8, 18), MAT.boucle, s * (width / 2 - 0.085), 0.6, 0).rotation.x = Math.PI / 2;
+    const pillow = put(cushion(0.34, 0.3, 0.1), MAT.velvet, s * (width / 2 - 0.39), 0.64, -0.13);
+    pillow.rotation.set(-0.2, s * -0.32, s * 0.12);
+    for (const z of [-0.32, 0.32]) put(new THREE.CylinderGeometry(0.03, 0.018, 0.08, 14), MAT.gold, s * (width / 2 - 0.12), 0.04, z);
+  }
+  return mergeGroup(g);
+}
+
+// —— Marble-topped drum table on a fluted gold base ——
 function makeSideTable() {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.026, 28), MAT.stone);
-  top.position.y = 0.5; top.castShadow = true; top.receiveShadow = true;
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.1, 0.49, 14), MAT.brass);
-  leg.position.y = 0.245; leg.castShadow = true;
-
-  // Stacked hardcover boutique lookbooks
-  const book1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.024, 0.15), MAT.lacquer);
-  book1.position.set(-0.04, 0.525, 0.03);
-  book1.rotation.y = 0.25;
-  book1.castShadow = true;
-  const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.14), MAT.velvet);
-  book2.position.set(-0.04, 0.547, 0.03);
-  book2.rotation.y = 0.12;
-  book2.castShadow = true;
-
-  // Sculpted brass/ceramic vessel
-  const vessel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.046, 0.11, 16), MAT.stone);
-  vessel.position.set(0.1, 0.568, -0.05);
-  vessel.castShadow = true;
-
-  g.add(top, leg, book1, book2, vessel);
-  return g;
+  const put = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  put(lathe([[0.001, 0], [0.285, 0], [0.29, 0.012], [0.285, 0.028], [0.001, 0.03]]), MAT.counterTop, 0, 0.47, 0);
+  put(new THREE.TorusGeometry(0.288, 0.006, 8, 64), MAT.gold, 0, 0.47, 0).rotation.x = Math.PI / 2;
+  put(lathe([[0.001, 0], [0.17, 0], [0.17, 0.014], [0.09, 0.03], [0.07, 0.25], [0.11, 0.455], [0.001, 0.47]]), MAT.blackMetal, 0, 0, 0);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const rod = put(new THREE.CylinderGeometry(0.007, 0.007, 0.43, 8), MAT.gold, Math.cos(a) * 0.105, 0.245, Math.sin(a) * 0.105);
+    rod.rotation.set(Math.sin(a) * 0.09, 0, -Math.cos(a) * 0.09);
+  }
+  const book = (w, h, d, mat, y, turn) => { put(new THREE.BoxGeometry(w, h, d), mat, -0.06, y, 0.04).rotation.y = turn; };
+  book(0.2, 0.022, 0.15, MAT.lacquer, 0.511, 0.25);
+  book(0.18, 0.02, 0.14, MAT.velvet, 0.532, 0.12);
+  put(lathe([[0.001, 0], [0.03, 0], [0.05, 0.05], [0.022, 0.11], [0.03, 0.135]]), MAT.gold, 0.11, 0.5, -0.06);
+  return mergeGroup(g);
 }
 
-// —— Slim Brass Lounge Floor Lamp ——
+// —— Arched brass floor lamp; light falls from inside the shade onto the floor ——
 function makeFloorLamp() {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.025, 20), MAT.stone);
-  base.position.y = 0.0125;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 1.55, 10), MAT.brass);
-  pole.position.y = 0.78; pole.castShadow = true;
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.34, 8), MAT.brass);
-  arm.position.set(0.12, 1.56, 0);
-  arm.rotation.z = -1.15;
-  const globe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.095, 18, 14),
-    new THREE.MeshBasicMaterial({ color: 0xfff0d4 })
-  );
-  globe.position.set(0.26, 1.52, 0);
-  g.add(base, pole, arm, globe);
+  const put = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  put(lathe([[0.001, 0], [0.17, 0], [0.17, 0.03], [0.05, 0.05], [0.001, 0.055]]), MAT.counterTop, 0, 0, 0);
+  const arc = new THREE.CatmullRomCurve3([
+    [0, 0.04], [0, 0.9], [0.03, 1.55], [0.2, 1.86], [0.44, 1.87], [0.58, 1.72],
+  ].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  put(new THREE.TubeGeometry(arc, 64, 0.016, 12), MAT.brass, 0, 0, 0);
+  const shade = put(new THREE.SphereGeometry(0.17, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), MAT.brass, 0.58, 1.56, 0);
+  shade.material = MAT.brass.clone();
+  shade.material.side = THREE.DoubleSide;
+  put(new THREE.TorusGeometry(0.17, 0.008, 8, 48), MAT.brass, 0.58, 1.56, 0).rotation.x = Math.PI / 2;
+  put(new THREE.SphereGeometry(0.022, 16, 10), MAT.brass, 0.58, 1.735, 0);
+  const bulb = put(new THREE.CircleGeometry(0.13, 32), MAT.glow, 0.58, 1.6, 0);
+  bulb.rotation.x = Math.PI / 2;
+  bulb.castShadow = false;
+
+  // warm pool of light on the floor under the shade
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,205,130,0.6)');
+  grad.addColorStop(1, 'rgba(255,205,130,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0.58, 0.006, 0);
+  pool.userData.noAO = true;
+  g.add(pool);
   return g;
 }
 
@@ -225,42 +259,10 @@ function makePlanter(scale = 1) {
   );
   soil.position.y = 0.405;
 
-  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c4734, roughness: 0.92 });
-  const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x566b4c, roughness: 0.85 });
-  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x6a7e5c, roughness: 0.82 });
-
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.042, 0.85, 10), barkMat);
-  trunk.position.y = 0.8; trunk.rotation.z = 0.06; trunk.castShadow = true;
-  g.add(pot, rim, soil, trunk);
-
-  const branches = [
-    { x: -0.1, y: 1.15, z: 0.06, rz: 0.45, rx: 0.2, len: 0.42, r: 0.24 },
-    { x: 0.14, y: 1.24, z: -0.05, rz: -0.4, rx: -0.18, len: 0.45, r: 0.26 },
-    { x: 0.02, y: 1.42, z: 0.04, rz: 0.1, rx: 0.15, len: 0.36, r: 0.28 },
-  ];
-  branches.forEach((b, idx) => {
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, b.len, 8), barkMat);
-    br.position.set(b.x * 0.5, b.y - 0.12, b.z * 0.5);
-    br.rotation.set(b.rx, 0, b.rz);
-    br.castShadow = true;
-    g.add(br);
-
-    for (let k = 0; k < 4; k++) {
-      const puff = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(b.r * (0.62 - k * 0.06), 1),
-        (idx + k) % 2 === 0 ? leafMat1 : leafMat2
-      );
-      puff.position.set(
-        b.x + Math.cos(k * 1.6) * 0.14,
-        b.y + 0.14 + (k % 2) * 0.12,
-        b.z + Math.sin(k * 1.6) * 0.14
-      );
-      puff.scale.set(1.1, 0.8, 1.0);
-      puff.castShadow = true; puff.receiveShadow = true;
-      g.add(puff);
-    }
-  });
-
+  const bark = new THREE.MeshStandardMaterial({ color: 0x5c4734, roughness: 0.92, normalMap: MAT.stone.normalMap });
+  const tree = oliveTree(Math.round(scale * 100), bark);
+  tree.position.y = 0.4;
+  g.add(pot, rim, soil, tree);
   g.scale.setScalar(scale);
   return g;
 }
@@ -286,170 +288,139 @@ export function buildFurniture(scene, products) {
     return m;
   };
 
-  // — Island 1 (west): six rings on a velvet tray ——
-  const isl1 = makeIsland();
-  isl1.group.position.set(-3.1, 0, -0.6);
-  scene.add(isl1.group);
-  solid(-3.1, -0.6, 1.05, 0.58);
-  const ringIds = [
-    'ring-solitaire', 'ring-sapphire', 'ring-emerald',
-    'ring-rose', 'ring-onyx', 'ring-eternity',
-  ];
-  ringIds.forEach((id, i) => {
-    const ring = makeProductMesh(id);
-    ring.scale.setScalar(2.5);
-    ring.rotation.x = -0.22;
-    const col = i % 3, row = Math.floor(i / 3);
-    const x = -0.55 + col * 0.55, z = -0.18 + row * 0.36;
-    ring.position.set(x, isl1.topY + 0.028, z);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.05), MAT.velvetDark);
-    pad.position.set(x, isl1.topY + 0.017, z + 0.048);
+  // — L-shaped service counter; the client cannot step behind it ——
+  for (const arm of ARMS) scene.add(makeCounter(arm));
+  obstacles.push({ minX: -6, maxX: -2.85, minZ: -9.5, maxZ: 8.2 });
+  obstacles.push({ minX: -6, maxX: 6, minZ: -9.5, maxZ: -5.95 });
+
+  const top = COUNTER.height;
+  // u runs along the counter, v towards the customer
+  const place = (section, id, scale, u, v, lift, labelV, proxyH) => {
+    const at = toWorld(section, u, v);
+    const piece = new THREE.Group();                       // light model now, full model up close
+    piece.add(atDistance(() => makeProductMesh(id)));
+    piece.scale.setScalar(scale);
+    piece.position.set(at.x, top + lift, at.z);
+    piece.rotation.y = section.ry;
     const label = makeLabel(byId[id], 0.14);
-    label.position.set(x, isl1.topY + 0.02, z + 0.135);
-    label.rotation.x = -0.5;
-    tag(ring, id);
+    const l = toWorld(section, u, labelV);
+    label.position.set(l.x, top + 0.045, l.z);
+    label.rotation.set(-0.75, section.ry, 0, 'YXZ');
+    tag(piece, id);
     tag(label, id);
-    const proxy = hitProxy(0.24, 0.16, 0.24, id);
-    proxy.position.set(x, isl1.topY + 0.07, z + 0.04);
-    isl1.group.add(pad, ring, label, proxy);
+    const proxy = hitProxy(0.2, proxyH, 0.18, id);
+    proxy.position.set(at.x, top + proxyH / 2, at.z);
+    scene.add(piece, label, proxy);
+    detailOnDemand(piece, () => makeProductMesh(id), { reach: 1.9, size: 0.2 });
+    const y = top + proxyH * 0.4;
+    const cam = toWorld(section, u, v + 0.46);
     inspectPoints[id] = {
-      target: new THREE.Vector3(-3.1 + x, isl1.topY + 0.035, -0.6 + z + 0.03),
-      cam: new THREE.Vector3(-3.1 + x, isl1.topY + 0.34, -0.6 + z + 0.44),
+      target: new THREE.Vector3(at.x, y, at.z),
+      cam: new THREE.Vector3(cam.x, y + 0.3, cam.z),
     };
-  });
-
-  // — Island 2 (east): earrings + bracelets ——
-  const isl2 = makeIsland();
-  isl2.group.position.set(3.1, 0, -0.6);
-  scene.add(isl2.group);
-  solid(3.1, -0.6, 1.05, 0.58);
-  const ear1 = makeProductMesh('ear-studs');
-  const ear2 = makeProductMesh('ear-drops');
-  const br1 = makeProductMesh('brace-tennis');
-  const br2 = makeProductMesh('brace-cuff');
-  ear1.scale.setScalar(1.7); ear2.scale.setScalar(1.7);
-  br1.scale.setScalar(1.4); br2.scale.setScalar(1.4);
-  const isl2Items = [
-    { id: 'ear-studs', obj: ear1, x: -0.62, z: -0.05, h: 0.24, py: 0.1 },
-    { id: 'ear-drops', obj: ear2, x: -0.21, z: -0.05, h: 0.24, py: 0.1 },
-    { id: 'brace-tennis', obj: br1, x: 0.21, z: -0.05, h: 0.22, py: 0.09 },
-    { id: 'brace-cuff', obj: br2, x: 0.62, z: -0.05, h: 0.22, py: 0.09 },
-  ];
-  for (const item of isl2Items) {
-    item.obj.position.set(item.x, isl2.topY, item.z);
-    tag(item.obj, item.id);
-    const px = hitProxy(0.26, item.h, 0.28, item.id);
-    px.position.set(item.x, isl2.topY + item.py, item.z + 0.04);
-    const label = makeLabel(byId[item.id], 0.14);
-    label.position.set(item.x, isl2.topY + 0.02, 0.28);
-    label.rotation.x = -0.5;
-    tag(label, item.id);
-    isl2.group.add(item.obj, px, label);
-    inspectPoints[item.id] = {
-      target: new THREE.Vector3(3.1 + item.x, isl2.topY + 0.1, -0.6 + item.z),
-      cam: new THREE.Vector3(3.1 + item.x, isl2.topY + 0.45, -0.6 + item.z + 0.72),
-    };
-  }
-
-  // — East wall vitrines: three necklaces on slow-spinning busts ——
-  const vitIds = ['neck-pearl', 'neck-chain', 'neck-sapphire'];
-  vitIds.forEach((id, i) => {
-    const vz = -3.4 + i * 3.0;
-    const v = makeVitrine();
-    v.group.position.set(8.2, 0, vz);
-    scene.add(v.group);
-    solid(8.2, vz, 0.34, 0.34);
-    const holder = makeProductMesh(id);
-    holder.scale.setScalar(1.35);
-    holder.position.y = 0.02;
-    v.disc.add(holder);
-    spinners.push({ obj: holder, speed: 0.35 + i * 0.08, base: i * 2.1 });
-    tag(holder, id);
-    const proxy = hitProxy(0.4, 0.62, 0.4, id);
-    proxy.position.y = 1.32;
-    v.group.add(proxy);
-    const label = makeLabel(byId[id], 0.16);
-    label.position.set(0, 0.92, 0.246);
-    label.rotation.x = -0.35;
-    tag(label, id);
-    v.group.add(label);
-    inspectPoints[id] = {
-      target: new THREE.Vector3(8.2, 1.24, vz),
-      cam: new THREE.Vector3(7.45, 1.42, vz + 0.28),
-    };
-  });
-
-  // — West wall open travertine pedestals: accent groupings ——
-  const openPed = (x, z) => {
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.035, 24), MAT.brass);
-    plinth.position.set(x, 0.0175, z);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.93, 24), MAT.stone);
-    col.position.set(x, 0.485, z);
-    col.castShadow = true; col.receiveShadow = true;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 24), MAT.lacquer);
-    top.position.set(x, 0.96, z);
-    scene.add(plinth, col, top);
-    solid(x, z, 0.32, 0.32);
-    return 0.97;
   };
-  const y1 = openPed(-8.2, -2.6);
-  const trio = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const r = makeRing({ kind: 'halo', metal: i === 1 ? 'rose' : 'yellow', gem: i === 1 ? GEMS.morganite : GEMS.diamond });
-    r.scale.setScalar(1.5);
-    r.position.set((i - 1) * 0.1, 0.055, 0);
-    trio.add(r);
+  const showcase = (section, w, h) => {
+    const show = makeShowcase(w, 0.52, h);
+    const at = toWorld(section, 0, -0.02);
+    show.position.set(at.x, top, at.z);
+    show.rotation.y = section.ry;
+    scene.add(show);
+  };
+
+  // the section's name on the counter front, facing the customer
+  function nameplate(section) {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 160;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#211d18';
+    ctx.fillRect(0, 0, 1024, 160);
+    ctx.strokeStyle = '#c9a46a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 1004, 140);
+    ctx.fillStyle = '#e9cd94';
+    ctx.font = '600 66px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(section.title, 512, 84, 960);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.18), new THREE.MeshBasicMaterial({ map }));
+    const at = toWorld(section, 0, COUNTER.depth / 2 + 0.02);
+    plate.position.set(at.x, 0.56, at.z);
+    plate.rotation.y = section.ry;
+    scene.add(plate);
   }
-  trio.position.set(-8.2, y1 + 0.02, -2.6);
-  scene.add(trio);
 
-  const y2 = openPed(-8.2, 2.6);
-  const cuffStack = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(
-      new THREE.TorusGeometry(0.05 - i * 0.006, 0.003, 10, 32, Math.PI * 1.5),
-      i === 1 ? MAT.roseGold : MAT.gold
-    );
-    b.rotation.x = -0.28;
-    b.position.y = 0.035 + i * 0.022;
-    cuffStack.add(b);
+  for (const section of SECTIONS) {
+    const ids = products.filter((p) => zoneOf(p) === section.zone).map((p) => p.id);
+    nameplate(section);
+    if (section.zone === 'necklaces') {
+      // one long row of busts
+      ids.forEach((id, i) => place(section, id, 1.0, -2.75 + i * 0.5, -0.1, 0.0, 0.21, 0.4));
+      continue;
+    }
+    // every other category: its own showcase, two evenly spaced rows
+    const perRow = Math.ceil(ids.length / 2);
+    const rings = section.zone === 'rings';
+    const width = section.zone === 'bridal' ? 1.5 : 2.5;
+    showcase(section, width, rings ? 0.16 : 0.24);
+    const rows = ids.length > 3 ? 2 : 1;
+    const inRow = rows === 2 ? perRow : ids.length;
+    const gap = (width - 0.34) / Math.max(1, inRow - 1);
+    ids.forEach((id, i) => {
+      const row = rows === 2 ? Math.floor(i / perRow) : 1;
+      const u = -(gap * (inRow - 1)) / 2 + (i % inRow) * gap;
+      const v = rows === 1 ? -0.04 : row === 0 ? -0.17 : 0.07;
+      const scale = rings ? 3.2 : id.startsWith('bridal-payal') ? 0.9 : 1.2;
+      place(section, id, scale, u, v, rings ? 0.05 : 0.02, v + 0.11, rings ? 0.14 : 0.2);
+    });
   }
-  cuffStack.position.set(-8.2, y2 + 0.02, 2.6);
-  scene.add(cuffStack);
 
-  // — Reception desk (south-east) ——
-  const desk = makeDesk();
-  desk.position.set(5.6, 0, 4.9);
-  desk.rotation.y = Math.PI;
-  scene.add(desk);
-  solid(5.6, 4.9, 0.95, 0.42);
+  // — Chairs along the customer side ——
+  for (const seat of SEATS.filter((s) => s.zone !== 'lounge')) {
+    const chair = makeCounterChair();
+    chair.position.set(seat.x, 0, seat.z);
+    chair.rotation.y = seat.ry;
+    chair.traverse((o) => { o.userData.seatId = seat.id; });
+    scene.add(chair);
+    clickables.push(chair);
+    solid(seat.x, seat.z, 0.26, 0.26);
+  }
 
-  // — Luxury Lounge Corner (south-west): bouclé sofa + chair + travertine table + brass floor lamp ——
-  const sofa = makeSofa();
-  sofa.position.set(-6.9, 0, 4.55);
-  sofa.rotation.y = Math.atan2(1.0, -0.95);
-  scene.add(sofa);
-  solid(-6.9, 4.55, 0.72, 0.52);
+  // — Sofas along the west and south walls (the walls without a counter) ——
+  const sofa = (x, z, ry, width) => {
+    const s = makeSofa(width);
+    s.position.set(x, 0, z);
+    s.rotation.y = ry;
+    scene.add(s);
+    const sideways = Math.abs(Math.sin(ry)) > 0.5;
+    solid(x, z, sideways ? 0.45 : width / 2, sideways ? width / 2 : 0.45);
+    return s;
+  };
+  const table = (x, z) => {
+    const t = makeSideTable();
+    t.position.set(x, 0, z);
+    scene.add(t);
+    solid(x, z, 0.28, 0.28);
+  };
+  // the entrance wall and the counter walls stay clear: sofas go on the east wall only
+  SOFAS.forEach((z, i) => {
+    const s = sofa(5.45, z, -Math.PI / 2, 2.9);
+    s.traverse((o) => { o.userData.seatId = `lounge-${i}`; });
+    clickables.push(s);
+  });
+  for (const z of [0.15, 3.65, 7.3]) table(5.45, z);
+  for (const z of SOFAS) table(4.25, z);
 
-  const ch1 = makeChair();
-  ch1.position.set(-5.1, 0, 4.6);
-  ch1.rotation.y = 0.7;
-  const tbl = makeSideTable();
-  tbl.position.set(-5.85, 0, 3.7);
   const lamp = makeFloorLamp();
-  lamp.position.set(-7.85, 0, 5.15);
-  scene.add(ch1, tbl, lamp);
-  solid(-5.1, 4.6, 0.34, 0.34);
-  solid(-5.85, 3.7, 0.28, 0.28);
-  solid(-7.85, 5.15, 0.24, 0.24);
+  lamp.position.set(5.5, 0, -3.5);
+  lamp.rotation.y = Math.PI;
+  scene.add(lamp);
+  solid(5.5, -3.5, 0.24, 0.24);
 
-  // — Botanical Olive Trees in Travertine Planters (showroom corners) ——
-  const plants = [
-    [-8.7, -5.7, 1.05],
-    [8.7, -5.7, 1.0],
-    [-8.8, 5.6, 0.92],
-  ];
-  for (const [px, pz, sc] of plants) {
+  // — Olive trees in the free corners ——
+  for (const [px, pz, sc] of [[5.3, -4.5, 1.0], [5.3, 8.7, 0.95]]) {
     const p = makePlanter(sc);
     p.position.set(px, 0, pz);
     scene.add(p);
