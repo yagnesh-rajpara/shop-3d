@@ -144,7 +144,10 @@ body.entered #concierge.open{opacity:1;pointer-events:auto;transform:translateY(
   border-left:1px solid var(--line);box-shadow:-24px 0 60px rgba(33,29,24,.14);padding:20px 28px 26px;overflow:auto;
   transform:translateX(105%);transition:transform .38s cubic-bezier(.22,.9,.3,1);display:flex;flex-direction:column}
 #panel.open{transform:translateX(0)}
-.pnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.pnav{display:flex;align-items:center;gap:8px;margin-bottom:14px;position:sticky;top:0;z-index:2;background:var(--panel)}   /* stays in reach while the details scroll */
+.pnav .pnav-count{margin-left:auto}
+.pnav-x{width:40px;height:40px;flex-shrink:0;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:1.05rem}
+.pnav-x:hover{border-color:var(--ink)}
 .pnav-btns{display:flex;align-items:center;gap:6px}
 .pnav-btn{border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;transition:all .2s}
 .pnav-btn:hover{border-color:var(--gold);color:var(--gold-deep)}
@@ -290,7 +293,7 @@ button{touch-action:manipulation}
 @media (pointer:coarse){
   .pill,.zone-btn,.tr-btn,.vchip,.c-chip,.pnav-btn{min-height:44px}
   .pill{min-width:44px;justify-content:center}
-  .c-min,.drawer .close-x{min-width:44px;min-height:44px}
+  .c-min,.drawer .close-x,.pnav-x{min-width:44px;min-height:44px}
   .qty-ctrl button{width:36px;height:36px}
   .c-form input,.checkout-box input,.checkout-box select,.cat-sort{font-size:16px}   /* stops iOS zooming into fields */
   .zone-btn{scroll-snap-align:center}
@@ -394,6 +397,7 @@ body.touch #hint{display:block;white-space:normal;text-align:center;width:min(34
       <button type="button" class="pnav-btn" id="nextPiece" title="Next piece (Right arrow)">Next ›</button>
     </div>
     <span class="pnav-count" id="pCount"></span>
+    <button type="button" class="pnav-x" id="closePanelTop" aria-label="Close details" title="Close (Esc)">✕</button>
   </div>
   <div class="inspect-box">
     <canvas id="inspect3d" aria-label="Interactive 3D jewelry viewer"></canvas>

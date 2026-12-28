@@ -200,7 +200,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   $('prevPiece').addEventListener('click', () => stepPiece(-1));
   $('nextPiece').addEventListener('click', () => stepPiece(1));
 
-  $('closePanel').addEventListener('click', () => closePanel(false));
+  for (const id of ['closePanel', 'closePanelTop']) $(id).addEventListener('click', () => closePanel(false));
 
   function addToBag(product, variant) {
     const existing = bag.find((x) => x.id === product.id && x.variant === variant);
