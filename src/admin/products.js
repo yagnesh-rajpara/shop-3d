@@ -1,8 +1,9 @@
 // Product master: the list of pieces, and the form that adds or changes one.
-import { api, addFile } from './api.js';
+import { api, addFile, uploadSpin } from './api.js';
+import { createSpin } from '../spin.js';
 import { el, field, size, toast } from './dom.js';
 import { DEFAULT_PRODUCTS } from '../defaults.js';
-import { CATEGORIES } from '../../server/validate.js';
+import { CATEGORIES, SPIN_MIN, SPIN_MAX } from '../../server/validate.js';
 
 const money = (n) => '₹' + n.toLocaleString('en-IN');
 const COUNTER_ROOM = { Ring: 14, Earrings: 10, Bangles: 10, Bracelet: 10, Necklace: 12, Mangalsutra: 12, Bridal: 4 };
@@ -60,7 +61,7 @@ export function productsPage(state, redraw) {
       return el('div', { className: 'wide-only' }, box);
     };
     return el('div', { className: 'row' },
-      p.photo ? el('img', { className: 'thumb', src: p.photo, alt: '', loading: 'lazy' }) : el('div', { className: 'thumb' }, p.name.charAt(0)),
+      p.photo || p.spin ? el('img', { className: 'thumb', src: p.photo || p.spin[0], alt: '', loading: 'lazy' }) : el('div', { className: 'thumb' }, p.name.charAt(0)),
       el('div', {}, el('div', { className: 'name' }, p.name), el('div', { className: 'sub' }, [p.sku, p.metal].filter(Boolean).join(' · '))),
       el('div', { className: 'wide-only' }, p.cat),
       el('div', { className: 'wide-only' }, money(p.price)),
@@ -118,7 +119,7 @@ async function editor(state, piece, reload) {
   cat.addEventListener('change', fillLooks);
 
   // a file is sent as soon as it is chosen; saving the form keeps its number in the library
-  const files = { photoId: p.photoId ?? null, modelId: p.modelId ?? null };
+  const files = { photoId: p.photoId ?? null, modelId: p.modelId ?? null, spin: p.spin ?? [] };
   let sending = 0;
   const save = el('button', { type: 'submit', className: 'primary' }, 'Save');
   const problem = el('div', { className: 'error', role: 'alert' });
@@ -154,6 +155,40 @@ async function editor(state, piece, reload) {
     if (asset) setPhoto(asset.id, asset.url);
   });
 
+  const spinBox = el('div', { className: 'spin-preview' });
+  const spin = createSpin(spinBox);
+  const spinStatus = el('small', { className: 'muted' });
+  const spinPicker = el('input', { type: 'file', multiple: true, accept: 'image/jpeg,image/png,image/webp', 'aria-label': '360° photos' });
+  const spinClear = el('button', { type: 'button' }, 'Remove all');
+  const paintSpin = () => {
+    spinBox.hidden = spinClear.hidden = !files.spin.length;
+    if (files.spin.length) spin.open(files.spin); else spin.close();
+    spinStatus.textContent = files.spin.length ? `${files.spin.length} photos. Drag the picture to check the order.` : '';
+  };
+  spinClear.addEventListener('click', () => { files.spin = []; paintSpin(); });
+  spinPicker.addEventListener('change', async () => {
+    const chosen = spinPicker.files;
+    if (!chosen.length) return;
+    problem.textContent = '';
+    if (chosen.length < SPIN_MIN || chosen.length > SPIN_MAX) {
+      problem.textContent = `Choose ${SPIN_MIN} to ${SPIN_MAX} photos at once (24 to 36 looks smooth).`;
+      spinPicker.value = '';
+      return;
+    }
+    sending++;
+    save.disabled = true;
+    try {
+      files.spin = await uploadSpin(chosen, state.blob, (n, of) => { spinStatus.textContent = `Uploading ${n} of ${of}…`; });
+      paintSpin();
+    } catch (err) {
+      problem.textContent = err.message;
+      spinStatus.textContent = '';
+    }
+    spinPicker.value = '';
+    save.disabled = --sending > 0;
+  });
+  paintSpin();
+
   const model = el('select', { 'aria-label': '3D file' });
   const fillModels = () => {
     model.replaceChildren(el('option', { value: '' }, 'None: use the 3D shape above'),
@@ -172,7 +207,7 @@ async function editor(state, piece, reload) {
   });
   fillModels();
 
-  const close = () => { overlay.remove(); removeEventListener('keydown', onKey); };
+  const close = () => { spin.close(); overlay.remove(); removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const form = el('form', { className: 'sheet', novalidate: true },
     el('header', {}, el('h2', {}, piece ? 'Edit piece' : 'Add piece'), el('button', { type: 'button', onclick: close, 'aria-label': 'Close' }, '✕')),
@@ -186,6 +221,9 @@ async function editor(state, piece, reload) {
       field('Style', input('setting', { maxLength: 60, placeholder: 'Temple work' })),
       field('Description', el('textarea', { name: 'desc', rows: 3, maxLength: 400, value: p.desc ?? '' }), { wide: true }),
       el('div', { className: 'field wide' }, el('span', {}, 'Photo'), el('div', { className: 'file' }, preview, photoPicker, photoClear), photoStatus),
+      el('div', { className: 'field wide' }, el('span', {}, '360° photos of the real piece (optional)'),
+        spinBox, el('div', { className: 'file' }, spinPicker, spinClear), spinStatus,
+        el('small', {}, `Put the piece on a turning plate, keep the camera still, and take ${SPIN_MIN} to ${SPIN_MAX} photos in one full turn.`)),
       field('3D shape in the shop', look, { wide: true, hint: 'Used when there is no 3D file of its own.' }),
       el('div', { className: 'field wide' }, el('span', {}, '3D file (.glb, optional)'), model, el('div', { className: 'file' }, modelPicker), modelStatus),
       el('label', { className: 'check' }, el('input', { type: 'checkbox', name: 'show', checked: p.show !== false }), 'Show in shop'),

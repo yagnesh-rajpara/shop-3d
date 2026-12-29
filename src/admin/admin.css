@@ -62,6 +62,8 @@ main{padding:26px clamp(16px,3vw,36px);max-width:1100px;width:100%}
 .check{display:flex;gap:10px;align-items:flex-start;grid-column:1/-1}
 .file{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .file input{flex:1;min-width:0}
+.spin-preview{height:220px;border:1px solid var(--line);border-radius:8px;cursor:grab;background:#fff}
+.spin-preview img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .error{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:20}
 .settings{background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:720px}

@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS, DEFAULT_PRODUCTS } from './defaults.js';
 async function saved() {
   if (typeof window === 'undefined') return {};
   try {
-    const reply = await fetch('/api/store', { signal: AbortSignal.timeout(6000) });
+    const reply = await fetch('/api/store', { cache: 'no-cache', signal: AbortSignal.timeout(6000) });
     return reply.ok ? await reply.json() : {};
   } catch {
     return {};
@@ -49,6 +49,8 @@ export const TEXT = {
   whatsappPiece: 'Ask on WhatsApp',
   whatsappBag: 'Send bag on WhatsApp',
   panelNote: SHOP.panelNote,
+  viewPhoto: 'Real photos 360°',
+  viewModel: '3D view',
   metal: 'Metal',
   stone: 'Stone',
   style: 'Style',

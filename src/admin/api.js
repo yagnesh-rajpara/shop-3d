@@ -31,6 +31,17 @@ export const api = {
   },
 };
 
+// The photos of a 360° view, in the order of their names (IMG_2 before IMG_10).
+export async function uploadSpin(files, useBlob, progress) {
+  const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const urls = [];
+  for (const [i, file] of sorted.entries()) {
+    progress(i + 1, sorted.length);
+    urls.push(await api.upload(await shrinkPhoto(file, 1000), useBlob));
+  }
+  return urls;
+}
+
 // Send a file and put it in the library.
 export async function addFile(kind, file, useBlob) {
   const ready = kind === 'photo' ? await shrinkPhoto(file) : file;

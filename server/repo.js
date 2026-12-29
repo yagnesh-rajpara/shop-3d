@@ -5,7 +5,8 @@ import { Invalid } from './validate.js';
 
 const PRODUCT = `p.id, p.name, p.category AS cat, p.price, p.sku, p.metal, p.gem, p.setting, p.description AS "desc",
   p.look, p.show, p.on_counter AS "onCounter", p.photo_id::int AS "photoId", p.model_id::int AS "modelId",
-  ph.url AS photo, md.url AS model`;
+  ph.url AS photo, md.url AS model,
+  (SELECT json_agg(f.url ORDER BY f.position) FROM product_frames f WHERE f.product_id = p.id) AS spin`;
 const FROM = 'FROM products p LEFT JOIN assets ph ON ph.id = p.photo_id LEFT JOIN assets md ON md.id = p.model_id';
 // leave out what is empty, as the shop expects
 const tidy = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null));
@@ -73,11 +74,25 @@ export async function saveProduct(p) {
        photo_id=$10, model_id=$11, look=$12, show=$13, on_counter=$14, updated_at=now()`,
     [p.id, p.name, p.cat, p.sku, p.price, p.metal, p.gem, p.setting, p.desc, p.photoId, p.modelId, p.look ?? null, p.show, p.onCounter],
   );
-  return findProduct(p.id);
+  // one statement, so the old set is never left half replaced
+  const dropped = (await db.query('SELECT url FROM product_frames WHERE product_id = $1', [p.id]))
+    .map((r) => r.url).filter((url) => !p.spin.includes(url));
+  await db.query(
+    `WITH fresh AS (SELECT value AS url, ordinality::int AS position FROM json_array_elements_text($2::json) WITH ORDINALITY),
+          extra AS (DELETE FROM product_frames WHERE product_id = $1 AND position > (SELECT count(*) FROM fresh))
+     INSERT INTO product_frames (product_id, position, url) SELECT $1, position, url FROM fresh
+     ON CONFLICT (product_id, position) DO UPDATE SET url = EXCLUDED.url`,
+    [p.id, JSON.stringify(p.spin)],
+  );
+  return { product: await findProduct(p.id), dropped };
 }
 
+// Returns the 360° photos that are now nobody's, so that their files can be removed.
 export async function deleteProduct(id) {
-  await (await database()).query('DELETE FROM products WHERE id = $1', [id]);
+  const db = await database();
+  const frames = await db.query('SELECT url FROM product_frames WHERE product_id = $1', [id]);
+  await db.query('DELETE FROM products WHERE id = $1', [id]);
+  return frames.map((r) => r.url);
 }
 
 // The file library, with how many pieces use each file.

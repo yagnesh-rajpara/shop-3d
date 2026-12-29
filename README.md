@@ -42,6 +42,8 @@ Checkout is a demonstration: no order or payment is sent anywhere.
 
 ## Admin panel
 
+A piece can have **360° photos**: 24 to 36 photos taken in one full turn of a turning plate, camera still, chosen all at once. They are shown in the order of their file names.
+
 `/admin` has two parts: **Products** (add, change, hide, delete) and **Store Settings** (shop name, WhatsApp number, salesperson, lines of text).
 
 ### On your computer

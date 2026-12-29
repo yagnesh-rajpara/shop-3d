@@ -23,6 +23,13 @@ export function asset(input) {
   return { kind: input.kind, url, name: text(input.name, 80) || 'Untitled', bytes: count(input.bytes), triangles: count(input.triangles) };
 }
 
+export const SPIN_MIN = 8, SPIN_MAX = 72;
+function frames(list) {
+  if (!Array.isArray(list) || !list.length) return [];
+  if (list.length < SPIN_MIN || list.length > SPIN_MAX) throw new Invalid(`A 360° view needs ${SPIN_MIN} to ${SPIN_MAX} photos.`);
+  return list.map(fileUrl).filter(Boolean);
+}
+
 export function product(input, existing) {
   const name = text(input.name, 60);
   const cat = CATEGORIES.includes(input.cat) ? input.cat : null;
@@ -41,6 +48,7 @@ export function product(input, existing) {
     setting: text(input.setting, 60),
     desc: text(input.desc, 400),
     photoId: assetId(input.photoId),
+    spin: frames(input.spin),
     modelId: assetId(input.modelId),
     look: /^[\w-]{1,60}$/.test(input.look ?? '') ? input.look : undefined,
     show: input.show !== false,

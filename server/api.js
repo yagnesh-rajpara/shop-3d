@@ -63,8 +63,9 @@ async function route(request) {
   // what the shop itself reads
   if (path === 'store' && method === 'GET') {
     const [settings, products] = await Promise.all([repo.settings(), repo.shopProducts()]);
-    // Vercel's edge answers most visitors from its copy; an admin change shows within seconds
-    return json({ settings, products }, 200, { 'cache-control': 'public, max-age=0, s-maxage=10, stale-while-revalidate=60' });
+    // Vercel's edge answers most visitors from its own copy for a few seconds; browsers
+    // always ask again, so that an admin change is there on the next refresh
+    return json({ settings, products }, 200, { 'cache-control': 'public, max-age=0, must-revalidate', 'vercel-cdn-cache-control': 's-maxage=10' });
   }
 
   // changes must come from our own pages
@@ -101,10 +102,12 @@ async function route(request) {
     const input = await request.json();
     const existing = input.id ? await repo.findProduct(input.id) : null;
     if (input.id && !existing) return fail('That piece no longer exists.', 404);
-    return json({ product: await repo.saveProduct(check.product(input, existing)) });
+    const { product, dropped } = await repo.saveProduct(check.product(input, existing));
+    await Promise.all(dropped.map(removeFile));
+    return json({ product });
   }
   if (path === 'admin/products' && method === 'DELETE') {
-    await repo.deleteProduct(query('id'));
+    await Promise.all((await repo.deleteProduct(query('id'))).map(removeFile));
     return json({ ok: true });
   }
   if (path === 'admin/assets' && method === 'GET') return json({ items: await repo.listAssets(query('kind') || 'model') });

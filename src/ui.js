@@ -1,6 +1,7 @@
 import { PRODUCTS, money, optionsFor } from './products.js';
 import { createInspector } from './inspector.js';
 import { fetchFull } from './jewelry.js';
+import { createSpin } from './spin.js';
 import { whatsappLink } from './shop.js';
 import { TEXT } from './content.js';
 
@@ -14,6 +15,28 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
   const enter = $('enter'), enterBtn = $('enterButton'), hint = $('hint'), cross = $('cross');
   const panel = $('panel'), drawer = $('drawer'), bagDrawer = $('bagDrawer'), toastEl = $('toast');
   const inspector = createInspector($('inspect3d'));
+  const spin = createSpin($('spinView'));
+  const viewButtons = [...$('viewPick').children];
+
+  // real photos where the shop has them, the 3D model otherwise or on request
+  function showView(product, view) {
+    const photos = view === 'photo' && product.spin;
+    $('spinView').hidden = !photos;
+    $('inspect3d').hidden = Boolean(photos);
+    for (const b of viewButtons) b.classList.toggle('active', b.dataset.view === view);
+    spin.close();
+    if (photos) {
+      inspector.hide();
+      spin.open(product.spin);
+      return;
+    }
+    inspector.show(product.id);
+    // some pieces turn here as a light copy first, and sharpen when the full file lands
+    fetchFull(product.id)?.then(() => {
+      if (current === product && panel.classList.contains('open') && !$('inspect3d').hidden) inspector.show(product.id);
+    });
+  }
+  for (const b of viewButtons) b.addEventListener('click', () => showView(current, b.dataset.view));
   const isTouch = matchMedia('(pointer: coarse)').matches;
 
   if (isTouch) {
@@ -155,9 +178,8 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     $('pGem').textContent = product.gem;
     $('pSetting').textContent = product.setting;
 
-    inspector.show(product.id);
-    // some pieces turn here as a light copy first, and sharpen when the full file lands
-    fetchFull(product.id)?.then(() => { if (current === product && panel.classList.contains('open')) inspector.show(product.id); });
+    $('viewPick').hidden = !product.spin;
+    showView(product, product.spin ? 'photo' : 'model');
     $('pPhoto').hidden = !product.photo;
     const photo = $('pPhoto').querySelector('img');
     if (product.photo) { photo.src = product.photo; photo.alt = product.name; }
@@ -191,6 +213,7 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
       panel.classList.remove('open');
       current = null;
       inspector.hide();
+      spin.close();
       onInspectClose?.();
     }
     if (relockAfter) relock();

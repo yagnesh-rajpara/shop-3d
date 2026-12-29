@@ -42,6 +42,15 @@ const STEPS = [
     `CREATE INDEX products_model ON products (model_id)`,
     `CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL)`,
   ],
+  // photos taken all round a real piece, shown as a turning view; in shooting order
+  [
+    `CREATE TABLE product_frames (
+       product_id text NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+       position   integer NOT NULL,
+       url        text NOT NULL,
+       PRIMARY KEY (product_id, position)
+     )`,
+  ],
   // the built-in 3D files were compressed
   [
     `UPDATE assets SET bytes = 537176 WHERE url = './models/rings/crossover.glb'`,
