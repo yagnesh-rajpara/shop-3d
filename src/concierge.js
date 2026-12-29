@@ -337,7 +337,7 @@ export function createConcierge({ onGuideZone, onShowcasePiece, onOpenFullPanel,
 
     // 8. Gift / recommendation general intent
     if (matchesAny(q, ['gift', 'anniversary', 'birthday', 'present', 'recommend', 'suggest', 'best', 'popular'])) {
-      const picks = ['brace-tennis', 'neck-pearl', 'ear-studs'].map((id) => PRODUCTS.find((p) => p.id === id));
+      const picks = ['brace-tennis', 'neck-pearl', 'ear-studs'].map((id) => PRODUCTS.find((p) => p.id === id)).filter(Boolean);
       return {
         text: SAY.gifts(picks.map((p) => `**${p.name}** (${money(p.price)})`).join(', ')),
         chips: picks.map((p) => ({ label: label(p), action: `piece:${p.id}` })),

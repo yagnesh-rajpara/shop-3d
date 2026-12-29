@@ -39,3 +39,15 @@ The first command fetches the unrigged scan from the first commit. Simplifying t
 ## Not real yet
 
 Checkout is a demonstration: no order or payment is sent anywhere.
+
+## Admin panel
+
+`/admin` has two parts: **Products** (add, change, hide, delete) and **Store Settings** (shop name, WhatsApp number, salesperson, lines of text).
+
+### On your computer
+`npm run dev`, then open `http://localhost:5173/admin`. The test password is in `.env.example`. Changes are kept in `data/store.json`.
+
+### Online (Vercel)
+1. In the Vercel project, open **Storage** and add **Neon** (database) and **Blob** (photos and 3D files). Vercel adds `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` itself.
+2. Under **Settings > Environment Variables**, add `ADMIN_PASSWORD` with a long password of your own.
+3. Deploy. The database fills itself with the built-in pieces the first time it is read.

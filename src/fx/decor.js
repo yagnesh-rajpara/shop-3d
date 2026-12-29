@@ -4,6 +4,7 @@ import { MAT } from '../materials.js';
 import { maskTexture, heightToNormal } from './textures.js';
 import { Q } from './quality.js';
 import { drawWordmark, WORD_RATIO, RUBY_DOT } from '../logo.js';
+import { SHOP } from '../content.js';
 import { COUNTER, ARMS } from '../layout.js';
 
 function cutout(w, h, mask, base = MAT.brass) {
@@ -64,7 +65,8 @@ function addLogo(scene) {
   const ruby = new THREE.Mesh(new THREE.CircleGeometry(RUBY_DOT.r * width, 32), new THREE.MeshBasicMaterial({ color: 0xb3132f }));
   ruby.position.set(logo.position.x + RUBY_DOT.x * width, logo.position.y + RUBY_DOT.y * height, logo.position.z);
   ruby.userData.noAO = true;
-  scene.add(logo, ruby);
+  scene.add(logo);
+  if (SHOP.name.trim().toUpperCase() === 'MANIKA') scene.add(ruby);
 }
 
 // Fluted panels: real geometry pushed out by a displacement map.

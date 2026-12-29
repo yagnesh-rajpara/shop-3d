@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT, GEMS, JEWEL_METAL } from './materials.js';
 import { copyModel } from './models.js';
+import { PRODUCTS } from './content.js';
 import { money } from './products.js';
 import { addScatter } from './fx/surface.js';
 import { mergeGroup } from './fx/merge.js';
@@ -1385,6 +1386,35 @@ export const PRODUCT_STYLES = {
   'bridal-payal': { type: 'accessory', kind: 'payal' },
 };
 
+// Pieces added in the admin panel borrow the 3D shape of a built-in one (`look`),
+// or bring their own .glb file (`model`).
+const BUILTIN = { ...PRODUCT_STYLES };
+const FIRST_LOOK = { Ring: 'ring-solitaire', Earrings: 'ear-studs', Bangles: 'brace-bangles', Bracelet: 'brace-tennis', Necklace: 'neck-chain', Mangalsutra: 'neck-mangal', Bridal: 'bridal-tikka' };
+for (const p of PRODUCTS) {
+  const base = BUILTIN[p.look] ?? BUILTIN[p.id] ?? BUILTIN[FIRST_LOOK[p.cat]];
+  PRODUCT_STYLES[p.id] = p.model
+    ? { type: base.type, kind: base.kind, metal: base.metal, gem: base.gem, model: p.model, uploaded: true }
+    : base;
+}
+
+// An uploaded model may be drawn in the wrong units or off centre: bring it to a
+// believable size. Necklaces are fitted to the bust by drape() instead.
+const WIDTH = { ring: 0.021, earring: 0.05, bracelet: 0.072, accessory: 0.06 };
+function normalise(model, type) {
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3()), widest = Math.max(size.x, size.y, size.z) || 1;
+  const centre = box.getCenter(new THREE.Vector3());
+  const scale = WIDTH[type] && (widest > WIDTH[type] * 2 || widest < WIDTH[type] / 2) ? WIDTH[type] / widest : 1;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.updateWorldMatrix(true, false);
+    o.geometry.applyMatrix4(o.matrixWorld);
+  });
+  model.traverse((o) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
+  model.traverse((o) => { if (o.isMesh) o.geometry.translate(-centre.x, -centre.y, -centre.z).scale(scale, scale, scale); });
+  return model;
+}
+
 // The .glb files the styles above ask for. The shop is built once the first set is
 // in; the large full-detail ones that have a light copy follow in the background.
 const WITH_MODEL = Object.values(PRODUCT_STYLES).filter((s) => s.model);
@@ -1427,9 +1457,11 @@ function buildProduct(id) {
   const s = PRODUCT_STYLES[id];
   if (!s) return new THREE.Group();
   const model = s.model && (copyModel(detail < 1 && s.lite ? s.lite : s.model) || (s.lite && copyModel(s.lite)));
+  if (model && s.uploaded) normalise(model, s.type);
   if (model && s.type !== 'necklace') return new THREE.Group().add(model);
   if (model) {
-    const worn = drape(model, s.fit);
+    const wide = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).x || 1;
+    const worn = drape(model, s.fit ?? { scale: 0.085 / wide, top: 0.188 });
     worn.scale.setScalar(1.5);
     return new THREE.Group().add(makeBust(1.5), worn);
   }

@@ -1,6 +1,6 @@
 // Puts every effect together. main.js only calls update() and render().
 import * as THREE from 'three';
-import { Q, QUALITY_NAME, REDUCED_MOTION } from './quality.js';
+import { Q, QUALITY_NAME, REDUCED_MOTION, pixelRatio } from './quality.js';
 import { createPost, TONE_MAPPINGS } from './post.js';
 import { createReflections } from './reflect.js';
 import { createAtmosphere, createContactShadows, createGlints } from './atmosphere.js';
@@ -51,6 +51,8 @@ export function createEffects({ renderer, scene, camera, salesperson, obstacles,
   sun.shadow.needsUpdate = true;
   sun.shadow.normalBias = 0.02;
   let frame = 0, t = 0, slow = 0, frames = 0;
+  let sharpness = 1;                     // share of the screen's resolution drawn while walking
+  let drawn = 1;                         // the share in use now: all of it while seated at the jewellery
   const last = new THREE.Vector3();
 
   const panel = createPanel({
@@ -72,6 +74,12 @@ export function createEffects({ renderer, scene, camera, salesperson, obstacles,
   ].filter(([, effect]) => effect && QUALITY_NAME !== 'high');
   let sluggish = 0;
 
+  function resize(w, h) {
+    renderer.setPixelRatio(pixelRatio() * drawn);
+    renderer.setSize(w, h);
+    post.setSize(w, h);
+  }
+
   return {
     highlight,
     enter: () => trees.startGrowth(),
@@ -89,11 +97,17 @@ export function createEffects({ renderer, scene, camera, salesperson, obstacles,
       // eyes adjust a little when leaning in over the tray
       const exposure = seated ? 0.9 : 0.96;
       renderer.toneMappingExposure += (exposure - renderer.toneMappingExposure) * Math.min(1, dt * 2);
+      const wanted = seated ? 1 : sharpness;
+      if (wanted !== drawn) { drawn = wanted; resize(innerWidth, innerHeight); }
       // frame time read-out (throttled background tabs are ignored)
       if (rawDt < 0.2) { slow += rawDt; frames++; }
       if (frames >= 30) {
         const ms = slow / frames * 1000;
         panel.fps(`${ms.toFixed(1)} ms per frame`);
+        // too slow: draw a little softer; comfortably fast again: sharpen back up
+        if (!seated && !document.hidden) {
+          sharpness = ms > 36 ? Math.max(0.75, sharpness - 0.05) : ms < 20 ? Math.min(1, sharpness + 0.05) : sharpness;
+        }
         sluggish = ms > 45 && !document.hidden ? sluggish + 1 : 0;
         if (sluggish >= 4 && relief.length) {
           const [name, effect] = relief.shift();
@@ -105,7 +119,7 @@ export function createEffects({ renderer, scene, camera, salesperson, obstacles,
       }
     },
     render: () => post.render(),
-    setSize: (w, h) => post.setSize(w, h),
+    setSize: resize,
     reducedMotion: REDUCED_MOTION,
   };
 }

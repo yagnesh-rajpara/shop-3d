@@ -37,6 +37,20 @@ const FLOOR_SHADER = {
     }`,
 };
 
+// A reflection is a second drawing of the whole shop. While the viewer is not
+// moving, the last one is good for a few frames.
+function restWhenStill(reflector) {
+  const redraw = reflector.onBeforeRender;
+  const seen = new THREE.Matrix4();
+  let age = 0;
+  reflector.onBeforeRender = function (renderer, scene, camera, ...rest) {
+    if (seen.equals(camera.matrixWorld) && ++age < 4) return;
+    seen.copy(camera.matrixWorld);
+    age = 0;
+    redraw.call(this, renderer, scene, camera, ...rest);
+  };
+}
+
 export function createReflections(scene, floorRough) {
   if (!Q.reflection) return { floor: null };
   const w = Math.round(innerWidth * Q.reflection), h = Math.round(innerHeight * Q.reflection);
@@ -48,6 +62,7 @@ export function createReflections(scene, floorRough) {
   floor.position.y = 0.0015;
   floor.userData.noAO = true;
   scene.add(floor);
+  restWhenStill(floor);
 
   if (Q.mirror) {   // full-length mirror beside the sofas
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.86), MAT.brass);
@@ -57,6 +72,7 @@ export function createReflections(scene, floorRough) {
     glass.rotation.y = -Math.PI / 2;
     glass.userData.noAO = true;
     scene.add(frame, glass);
+    restWhenStill(glass);
   }
   return { floor };
 }

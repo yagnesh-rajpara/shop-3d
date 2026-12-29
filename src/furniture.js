@@ -8,7 +8,7 @@ import { Q } from './fx/quality.js';
 import { mergeGroup } from './fx/merge.js';
 import { makeProductMesh, makeLabel, atDistance } from './jewelry.js';
 import { detailOnDemand } from './fx/detail.js';
-import { zoneOf } from './products.js';
+import { zoneOf, COUNTER_ROOM } from './products.js';
 import { COUNTER, ARMS, SECTIONS, SEATS, SOFAS, toWorld } from './layout.js';
 
 const lathe = (profile, segments = 48) => new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), segments);
@@ -353,7 +353,9 @@ export function buildFurniture(scene, products) {
   }
 
   for (const section of SECTIONS) {
-    const ids = products.filter((p) => zoneOf(p) === section.zone).map((p) => p.id);
+    // the counter holds only so many; every piece is still on the tray and in All Jewellery
+    const ids = products.filter((p) => zoneOf(p) === section.zone && p.onCounter !== false)
+      .slice(0, COUNTER_ROOM[section.zone]).map((p) => p.id);
     nameplate(section);
     if (section.zone === 'necklaces') {
       // one long row of busts

@@ -150,6 +150,7 @@ const ui = initUI({
     reply(concierge.answerQuery(txt));
   },
   onAriaAction: (act) => {
+    if (act.startsWith?.('piece:')) selection.open();
     reply(concierge.handleAction(act));
   },
 });
@@ -172,7 +173,16 @@ concierge = createConcierge({
 });
 
 const catalogue = createCatalogue({
-  onView: (id) => showPiece(id),
+  onView: (id) => {
+    selection.open();
+    showPiece(id);
+    // arriving at a section lays out its first piece: put the one asked for there instead
+    const zone = zoneOf(PRODUCTS.find((p) => p.id === id));
+    if (player.seat?.zone === zone) {
+      selection.show(zone);
+      selection.pick(id);
+    }
+  },
   onAdd: (product, variant) => ui.addToBag(product, variant),
 });
 
@@ -246,9 +256,15 @@ function showPiece(id) {
 
 const selection = createSelection({
   onPick: showPiece,
-  onInspect: (id) => selectProduct(id),
+  onInspect: (id, part) => {
+    selectProduct(id);
+    const panel = document.getElementById('panel');
+    // Details starts at the name, 360° at the turning view
+    panel.scrollTop = part === 'details' ? document.getElementById('pCat').offsetTop - 60 : 0;
+  },
   onAdd: (product, variant) => ui.addToBag(product, variant),
   onStand: () => player.stand(),
+  onClose: () => tray.hide(),
 });
 
 function nearestSeat() {
@@ -283,6 +299,13 @@ player.onSelect = (ndc) => {
   }
   if (hit.type === 'seat') {
     if (player.seat?.id !== hit.id) sitAt(SEATS.find((s) => s.id === hit.id));
+    return;
+  }
+  // Seated at its counter, a click only puts the piece on the tray; the side panel
+  // opens from the 360° and Details buttons under it.
+  const clicked = PRODUCTS.find((p) => p.id === hit.id);
+  if (player.seat?.zone === zoneOf(clicked) && !document.getElementById('panel').classList.contains('open')) {
+    selection.pick(hit.id);
     return;
   }
   selectProduct(hit.id);
@@ -327,7 +350,7 @@ renderer.setAnimationLoop(() => {
   }
   zoom.update(dt);
   updateDetail(camera);
-  if (!player.seat) tray.hide();
+  if (!player.seat || selection.closed) tray.hide();   // Alex may arrive after the ✕
   // the selection tray shows while seated at a counter, unless something else is open
   selection.setVisible(!!player.seat && player.seat.zone !== 'lounge' && !player.frozen && !ui.conciergeOpen(), player.seat?.zone);
   document.body.classList.toggle('seated', !!player.seat);
