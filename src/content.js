@@ -139,6 +139,16 @@ export const PRODUCTS = [
     desc: 'Twenty-two diamonds all the way round, with no start and no end.',
   },
   {
+    id: 'neck-lakshmi-haar', name: 'Devi Haar', cat: 'Necklace', price: 485000, sku: 'AU-N900',
+    metal: '22k yellow gold', gem: 'Rubies and emeralds', setting: 'Temple work',
+    desc: 'A long haar of gold leaves with a round goddess pendant and little gold bells.',
+  },
+  {
+    id: 'neck-vanki-choker', name: 'Chandra Choker', cat: 'Necklace', price: 362000, sku: 'AU-N901',
+    metal: '22k yellow gold', gem: 'Rubies and emeralds', setting: 'Temple work',
+    desc: 'A wide moon-shaped choker covered in fine gold grains, with a round centre piece.',
+  },
+  {
     id: 'neck-pearl', name: 'Mer Strand', cat: 'Necklace', price: 83000, sku: 'AU-N110',
     metal: '18k gold clasp', gem: 'Forty-one Akoya pearls', setting: 'Tied by hand',
     desc: 'Forty-one white pearls, tied one by one on silk thread.',

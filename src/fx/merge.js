@@ -27,6 +27,10 @@ function bake(root, meshes) {
       g.clearGroups();
       return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, m.matrixWorld));
     });
+    // merging needs the same attributes on every part: keep only those they all have
+    for (const name of new Set(parts.flatMap((g) => Object.keys(g.attributes)))) {
+      if (!parts.every((g) => g.attributes[name])) for (const g of parts) g.deleteAttribute(name);
+    }
     const geometry = mergeGeometries(parts);
     for (const g of parts) g.dispose();
     if (!geometry) continue;

@@ -1358,6 +1358,10 @@ export const PRODUCT_STYLES = {
   'ring-milgrain': { type: 'ring', kind: 'milgrain', metal: 'yellow' },
   'ring-ruby': { type: 'ring', kind: 'halo', metal: 'yellow', gem: GEMS.ruby },
   'ring-paveband': { type: 'ring', kind: 'paveband', metal: 'rose', gem: GEMS.diamond },
+  'neck-lakshmi-haar': { type: 'necklace', kind: 'temple', metal: 'yellow', gem: GEMS.ruby,
+    model: './models/necklaces/temple-haar.glb', lite: './models/necklaces/temple-haar-lite.glb', fit: { scale: 0.46, top: 0.19 } },
+  'neck-vanki-choker': { type: 'necklace', kind: 'choker', metal: 'yellow', gem: GEMS.emerald,
+    model: './models/necklaces/temple-choker.glb', lite: './models/necklaces/temple-choker-lite.glb', fit: { scale: 0.45, top: 0.188 } },
   'neck-choker': { type: 'necklace', kind: 'choker', metal: 'yellow', gem: GEMS.emerald },
   'neck-temple': { type: 'necklace', kind: 'temple', metal: 'yellow', gem: GEMS.ruby },
   'neck-ranihaar': { type: 'necklace', kind: 'ranihaar', metal: 'yellow', gem: GEMS.ruby },
@@ -1381,8 +1385,32 @@ export const PRODUCT_STYLES = {
   'bridal-payal': { type: 'accessory', kind: 'payal' },
 };
 
-// the .glb files the styles above ask for, loaded before the shop is built
-export const MODEL_FILES = Object.values(PRODUCT_STYLES).map((s) => s.model).filter(Boolean);
+// The .glb files the styles above ask for. The shop is built once the first set is
+// in; the large full-detail ones that have a light copy follow in the background.
+const WITH_MODEL = Object.values(PRODUCT_STYLES).filter((s) => s.model);
+export const MODEL_FILES = WITH_MODEL.map((s) => s.lite ?? s.model);
+export const FULL_MODEL_FILES = WITH_MODEL.filter((s) => s.lite).map((s) => s.model);
+
+// Lay a flat necklace model onto the bust: shrink it to fit and bend it round the
+// neck and chest. `top` is the height on the bust where its highest point sits.
+function drape(model, { scale, top }) {
+  const peak = new THREE.Box3().setFromObject(model).max.y;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) * scale;
+      const y = top - (peak - p.getY(i)) * scale;
+      const [w, d] = bustSection(y);
+      const surface = d * chestSwell(y) * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)) + 0.0026;
+      p.setXYZ(i, x, y + BUST_LIFT, surface + p.getZ(i) * scale);
+    }
+    o.geometry.computeVertexNormals();
+    o.geometry.computeBoundingSphere();
+    o.geometry.computeBoundingBox();
+  });
+  return model;
+}
 
 // One mesh per material: a pearl strand is one draw call, not forty.
 export function makeProductMesh(id) {
@@ -1398,8 +1426,13 @@ export function shine(piece) {
 function buildProduct(id) {
   const s = PRODUCT_STYLES[id];
   if (!s) return new THREE.Group();
-  const model = s.model && copyModel(s.model);
-  if (model) return new THREE.Group().add(model);
+  const model = s.model && (copyModel(detail < 1 && s.lite ? s.lite : s.model) || (s.lite && copyModel(s.lite)));
+  if (model && s.type !== 'necklace') return new THREE.Group().add(model);
+  if (model) {
+    const worn = drape(model, s.fit);
+    worn.scale.setScalar(1.5);
+    return new THREE.Group().add(makeBust(1.5), worn);
+  }
   if (s.type === 'ring') return makeRing(s);
   if (s.type === 'earring') return makeEarringDisplay(s);
   if (s.type === 'bracelet') return makeBracelet(s);

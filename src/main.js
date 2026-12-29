@@ -19,7 +19,7 @@ import { createWallShowcases, createCounterDisplays } from './displays.js';
 import { createLuxury } from './luxury.js';
 import { mergeLoose } from './fx/merge.js';
 import { loadModels } from './models.js';
-import { MODEL_FILES } from './jewelry.js';
+import { MODEL_FILES, FULL_MODEL_FILES } from './jewelry.js';
 import { createEffects } from './fx/index.js';
 import { Q, pixelRatio } from './fx/quality.js';
 
@@ -49,6 +49,7 @@ scene.environmentIntensity = 0.55;
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 80);
 
 await loadModels(MODEL_FILES);
+loadModels(FULL_MODEL_FILES);                 // not waited for: the light copies serve until they land
 
 buildRoom(scene);
 mergeLoose(scene, [...scene.children]);
