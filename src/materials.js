@@ -48,9 +48,9 @@ function sparkleMap() {
   c.width = 512; c.height = 256;
   const ctx = c.getContext('2d');
   const sky = ctx.createLinearGradient(0, 0, 0, 256);
-  sky.addColorStop(0, '#d9dde8');
-  sky.addColorStop(0.45, '#6d6a70');
-  sky.addColorStop(1, '#b7a78c');
+  sky.addColorStop(0, '#f4f7ff');
+  sky.addColorStop(0.45, '#57545e');
+  sky.addColorStop(1, '#e4d6bc');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 90; i++) {
@@ -65,6 +65,47 @@ function sparkleMap() {
 }
 const SPARKLE = sparkleMap();
 
+// A jeweller's light box, reflected only by the jewellery. Polished metal shows its
+// surroundings, so it needs bright lamps beside deep shadow to look like it shines.
+function jewelMap() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 512);
+  for (const [at, color] of [[0, '#ffffff'], [0.3, '#fff6e2'], [0.46, '#b9a68a'], [0.54, '#4a3a28'], [0.7, '#e9d9bc'], [1, '#fff2d8']]) sky.addColorStop(at, color);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1024, 512);
+  // tall soft boxes with a dark edge each side: the long highlights that run along a band
+  for (const [x, w] of [[60, 70], [300, 34], [520, 90], [800, 46]]) {
+    ctx.fillStyle = '#2e2418';
+    ctx.fillRect(x - 34, 110, w + 68, 300);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, 90, w, 340);
+  }
+  for (let i = 0; i < 46; i++) {                       // pin lamps
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc((i * 223) % 1024, 40 + ((i * 97) % 260), 3 + (i % 4) * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const JEWEL = jewelMap();
+
+const polished = (color, envMapIntensity) => new THREE.MeshStandardMaterial({
+  color, metalness: 1, roughness: 0.11, envMap: JEWEL, envMapIntensity,
+});
+// Jewellery wears these in place of the fittings' brushed metal (see makeProductMesh).
+export const JEWEL_METAL = new Map([
+  [MAT.gold, polished(0xffd27a, 1.25)],
+  [MAT.roseGold, polished(0xf7b49a, 1.25)],
+  [MAT.whiteGold, polished(0xf6f5f2, 1.3)],
+  [MAT.silver, polished(0xf1f2f5, 1.3)],
+]);
+
 // Gems — high-clarity faceted physical materials for sharp sparkle.
 function gem(color, opts = {}) {
   return new THREE.MeshPhysicalMaterial({
@@ -78,11 +119,11 @@ function gem(color, opts = {}) {
   });
 }
 export const GEMS = {
-  diamond: gem(0xffffff, { color: 0xf4f8ff, envMapIntensity: 2.1, metalness: 0.75, roughness: 0.02, clearcoat: 0.3 }),
-  sapphire: gem(0x1638b5, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
-  emerald: gem(0x14945a, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
-  ruby: gem(0xa3102f, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
-  morganite: gem(0xf09eb2, { envMapIntensity: 1.7, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  diamond: gem(0xffffff, { color: 0xf4f8ff, envMapIntensity: 2.8, metalness: 0.75, roughness: 0.02, clearcoat: 0.3 }),
+  sapphire: gem(0x1638b5, { envMapIntensity: 2.3, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  emerald: gem(0x14945a, { envMapIntensity: 2.3, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  ruby: gem(0xa3102f, { envMapIntensity: 2.3, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
+  morganite: gem(0xf09eb2, { envMapIntensity: 2.3, metalness: 0.55, roughness: 0.04, clearcoat: 0.25 }),
   onyx: new THREE.MeshPhysicalMaterial({ color: 0x060608, metalness: 0, roughness: 0.12, clearcoat: 0.4, envMapIntensity: 0.35 }),
   topaz: gem(0xdbeefa, { envMapIntensity: 2.2 }),
   pearl: new THREE.MeshPhysicalMaterial({ color: 0xf6f1e7, metalness: 0, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.18, iridescence: 0.65 }),

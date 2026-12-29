@@ -29,7 +29,7 @@ export function createPost(renderer, scene, camera) {
     return { render: () => renderer.render(scene, camera), setSize() {}, ao: null, bloom: null };
   }
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: Q.smooth });   // edge smoothing
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
 
@@ -38,6 +38,9 @@ export function createPost(renderer, scene, camera) {
     ao = new GTAOPass(scene, camera, size.x, size.y);
     ao.updateGtaoMaterial({ radius: 0.3, distanceExponent: 1.4, thickness: 0.6, scale: 1.1, samples: 10 });
     ao.blendIntensity = 0.85;
+    // soft shadow needs no fine detail: working at half size costs a quarter as much
+    const fullSize = ao.setSize.bind(ao);
+    ao.setSize = (w, h) => fullSize(Math.ceil(w / 2), Math.ceil(h / 2));
     // glass, light cones and invisible click boxes must not cast occlusion
     const hide = ao._overrideVisibility.bind(ao);
     ao._overrideVisibility = () => {
@@ -50,7 +53,7 @@ export function createPost(renderer, scene, camera) {
         }
       });
     };
-    composer.addPass(ao);
+    composer.addPass(ao);                  // (this also applies the half size)
   }
   let bloom = null;
   if (Q.bloom) {

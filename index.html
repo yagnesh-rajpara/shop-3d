@@ -157,6 +157,9 @@ body.entered #concierge.open{opacity:1;pointer-events:auto;transform:translateY(
 #inspect3d:active{cursor:grabbing}
 .inspect-tip{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;
   color:var(--ink-soft);background:rgba(255,253,249,.82);padding:3px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#panel .p-photo{margin:0 0 16px;text-align:center}
+#panel .p-photo img{display:block;width:100%;max-height:220px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+#panel .p-photo figcaption{margin-top:6px;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
 #panel .cat{font-size:.68rem;letter-spacing:.34em;text-transform:uppercase;color:var(--gold-deep)}
 #panel h2{font-family:var(--serif);font-weight:500;font-size:1.95rem;line-height:1.12;margin:8px 0 4px}
 #panel .price{font-family:var(--serif);font-size:1.4rem;color:var(--ink);margin:0 0 14px}
@@ -260,6 +263,11 @@ body.entered #concierge.open{opacity:1;pointer-events:auto;transform:translateY(
 .tr-btn{flex-shrink:0;border:1px solid var(--line);background:none;padding:9px 14px;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase}
 .tr-btn:hover{border-color:var(--gold)}
 .tr-btn.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tr-btn.icon{display:flex;align-items:center;gap:6px}
+.tr-x{position:absolute;top:-16px;right:-12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:.95rem}
+.tr-x:hover{background:var(--ink);color:var(--bg)}
+.tr-open{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);z-index:23;background:var(--ink);color:var(--bg);border:1px solid var(--ink);padding:11px 22px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
+.tr-open[hidden]{display:none}
 /* the caption carries its own stand button */
 body.shopping #seatBtn,body.shopping #hint{display:none}
 @media (max-width:700px){
@@ -294,6 +302,8 @@ button{touch-action:manipulation}
   .pill,.zone-btn,.tr-btn,.vchip,.c-chip,.pnav-btn{min-height:44px}
   .pill{min-width:44px;justify-content:center}
   .c-min,.drawer .close-x,.pnav-x{min-width:44px;min-height:44px}
+  .tr-x{width:44px;height:44px;top:-22px;right:-6px}
+  .tr-open{min-height:44px}
   .qty-ctrl button{width:36px;height:36px}
   .c-form input,.checkout-box input,.checkout-box select,.cat-sort{font-size:16px}   /* stops iOS zooming into fields */
   .zone-btn{scroll-snap-align:center}
@@ -303,7 +313,7 @@ button{touch-action:manipulation}
 @media (max-width:700px){
   #topbar{padding:max(10px,env(safe-area-inset-top)) 10px 10px}
   #zones{bottom:max(10px,env(safe-area-inset-bottom))}
-  .tr-caption{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 52px)}
+  .tr-caption,.tr-open{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 52px)}
   #concierge{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 52px)}
   #gfx{top:calc(max(10px,env(safe-area-inset-top)) + 54px)}
   /* side panels become bottom sheets, the way phone apps open details */
@@ -403,6 +413,7 @@ body.touch #hint{display:block;white-space:normal;text-align:center;width:min(34
     <canvas id="inspect3d" aria-label="Interactive 3D jewelry viewer"></canvas>
     <span class="inspect-tip">Drag to rotate 360° · Scroll to zoom</span>
   </div>
+  <figure class="p-photo" id="pPhoto" hidden><img alt=""><figcaption>Photo of the real piece</figcaption></figure>
   <div class="cat" id="pCat"></div>
   <h2 id="pName"></h2>
   <p class="price"><span id="pPrice"></span><small id="pSku"></small></p>

@@ -14,3 +14,9 @@ venv/
 *.pyc
 *.log
 .DS_Store
+
+# secrets, and what the admin panel saves while working locally
+.env
+.env*.local
+data/
+public/uploads/

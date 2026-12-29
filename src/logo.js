@@ -1,6 +1,9 @@
 // The shop's logo: the name set as MANiKA with a ruby (manika) dotting the i.
 // Where there is no room for the name, a gold M holding a ruby stands in.
 // The letters are drawn shapes, so a new shop name needs a new drawing here.
+import { SHOP } from './content.js';
+
+const renamed = SHOP.name.trim().toUpperCase() !== 'MANIKA';
 const GOLD = '#b58a46';
 const RUBY = '#b3132f';
 
@@ -17,17 +20,32 @@ export const RUBY_DOT = { x: (DOT.x - BOX.x) / BOX.w - 0.5, y: 0.5 - (DOT.y - BO
 
 const svg = (viewBox, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" aria-hidden="true">${body}</svg>`;
 
-export const wordmarkSVG = () => svg(`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`,
+const nameSVG = () => svg(`0 0 ${BOX.w} ${BOX.h}`,
+  `<text x="${BOX.w / 2}" y="${BOX.h * 0.8}" text-anchor="middle" font-family="Georgia, serif" font-size="${BOX.h * 0.92}" fill="currentColor"`
+  + ` textLength="${Math.min(BOX.w, SHOP.name.length * 62)}" lengthAdjust="spacingAndGlyphs">${SHOP.name.toUpperCase()}</text>`);
+
+export const wordmarkSVG = () => renamed ? nameSVG() : svg(`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`,
   `<g fill="currentColor" fill-rule="evenodd"><path d="${M}"/><path d="${A}"/><path d="${NIK}"/><path d="${A}" transform="translate(${LAST_A})"/></g>`
   + `<circle cx="${DOT.x}" cy="${DOT.y}" r="${DOT.r}" fill="${RUBY}"/>`);
 
-export const logoSVG = () => svg('0 0 100 100',
-  `<path fill="${GOLD}" d="${M}"/><circle cx="51" cy="20" r="9" fill="${RUBY}"/>`);
+export const logoSVG = () => svg('0 0 100 100', renamed
+  ? `<text x="50" y="82" text-anchor="middle" font-family="Georgia, serif" font-size="92" fill="${GOLD}">${SHOP.name.trim().charAt(0).toUpperCase()}</text>`
+  : `<path fill="${GOLD}" d="${M}"/><circle cx="51" cy="20" r="9" fill="${RUBY}"/>`);
 
 export const logoURL = () => `data:image/svg+xml,${encodeURIComponent(logoSVG())}`;
 
 // Draw the name on a canvas, `width` pixels wide. ruby: false leaves the dot to the caller.
 export function drawWordmark(ctx, x, y, width, { color = GOLD, ruby = true } = {}) {
+  if (renamed) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = `${Math.round(width * WORD_RATIO * 0.92)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(SHOP.name.toUpperCase(), x + width / 2, y + width * WORD_RATIO * 0.8, width);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(width / BOX.w, width / BOX.w);

@@ -2,7 +2,7 @@
 // Everything here is static, so it is baked into a handful of meshes.
 import * as THREE from 'three';
 import { MAT, GLASS, GEMS } from './materials.js';
-import { atDistance, makeBust, makeNecklace, makeEarringDisplay, makeBracelet, makeRing, IVORY_LINEN, BUST_VELVET } from './jewelry.js';
+import { atDistance, makeBust, makeNecklace, makeEarringDisplay, makeBracelet, makeRing, IVORY_LINEN, BUST_VELVET, shine } from './jewelry.js';
 import { mergeGroup } from './fx/merge.js';
 import { detailOnDemand } from './fx/detail.js';
 import { COUNTER } from './layout.js';
@@ -129,9 +129,9 @@ export function createWallShowcases(scene) {
     const holder = new THREE.Group();
     holder.position.set(x, y, z);
     holder.rotation.y = ry;
-    holder.add(atDistance(() => mergeGroup(make(variant))));
+    holder.add(atDistance(() => mergeGroup(shine(make(variant)))));
     scene.add(holder);
-    detailOnDemand(holder, () => mergeGroup(make(variant)), { reach: 3.0, size: 1.2 });
+    detailOnDemand(holder, () => mergeGroup(shine(make(variant))), { reach: 3.0, size: 1.2 });
   };
   [-4.6, -2.1, 0.4, 2.9].forEach((z, i) => add(archedNiche, i, -5.9, 0.9, z, Math.PI / 2));
   [-2.4, 0.6, 3.6].forEach((x, i) => add(shadowBox, i, x, 1.75, -9.4, 0));

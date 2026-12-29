@@ -155,6 +155,9 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     $('pSetting').textContent = product.setting;
 
     inspector.show(product.id);
+    $('pPhoto').hidden = !product.photo;
+    const photo = $('pPhoto').querySelector('img');
+    if (product.photo) { photo.src = product.photo; photo.alt = product.name; }
 
     const opts = optionsFor(product);
     $('pVarLabel').textContent = opts.label;
