@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAT, GEMS } from './materials.js';
+import { MAT, GEMS, JEWEL_METAL } from './materials.js';
+import { copyModel } from './models.js';
 import { money } from './products.js';
 import { addScatter } from './fx/surface.js';
 import { mergeGroup } from './fx/merge.js';
@@ -1339,6 +1340,7 @@ export function makeLabel(product, width = 0.15) {
 export const PRODUCT_STYLES = {
   'ring-solitaire': { type: 'ring', kind: 'solitaire', metal: 'yellow', gem: GEMS.diamond },
   'ring-sapphire': { type: 'ring', kind: 'halo', metal: 'white', gem: GEMS.sapphire },
+  'ring-infinity': { type: 'ring', kind: 'paveband', metal: 'yellow', gem: GEMS.diamond, model: './models/rings/crossover.glb' },
   'ring-emerald': { type: 'ring', kind: 'emerald', metal: 'yellow', gem: GEMS.emerald },
   'ring-rose': { type: 'ring', kind: 'twist', metal: 'rose', gem: GEMS.morganite },
   'ring-onyx': { type: 'ring', kind: 'signet', metal: 'yellow', gem: GEMS.onyx },
@@ -1379,14 +1381,25 @@ export const PRODUCT_STYLES = {
   'bridal-payal': { type: 'accessory', kind: 'payal' },
 };
 
+// the .glb files the styles above ask for, loaded before the shop is built
+export const MODEL_FILES = Object.values(PRODUCT_STYLES).map((s) => s.model).filter(Boolean);
+
 // One mesh per material: a pearl strand is one draw call, not forty.
 export function makeProductMesh(id) {
-  return mergeGroup(buildProduct(id));
+  return mergeGroup(shine(buildProduct(id)));
+}
+
+// Swap the fittings' brushed metal for the jeweller's polish.
+export function shine(piece) {
+  piece.traverse((o) => { if (JEWEL_METAL.has(o.material)) o.material = JEWEL_METAL.get(o.material); });
+  return piece;
 }
 
 function buildProduct(id) {
   const s = PRODUCT_STYLES[id];
   if (!s) return new THREE.Group();
+  const model = s.model && copyModel(s.model);
+  if (model) return new THREE.Group().add(model);
   if (s.type === 'ring') return makeRing(s);
   if (s.type === 'earring') return makeEarringDisplay(s);
   if (s.type === 'bracelet') return makeBracelet(s);

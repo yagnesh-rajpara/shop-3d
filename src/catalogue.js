@@ -81,7 +81,7 @@ export function createCatalogue({ onView, onAdd }) {
       const card = el('article', 'cat-card');
       const img = el('img');
       img.alt = p.name;
-      if (shots[p.id]) img.src = shots[p.id];
+      if (p.photo || shots[p.id]) img.src = p.photo || shots[p.id];   // a real photo wins over the 3D render
       const view = el('button', 'pnav-btn', 'See in store');
       view.addEventListener('click', () => { hide(); onView(p.id); });
       const add = el('button', 'pnav-btn', 'Add to bag');

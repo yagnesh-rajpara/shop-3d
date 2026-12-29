@@ -108,6 +108,12 @@ export const PRODUCTS = [
     desc: 'One big diamond held by six small claws. Our favourite engagement ring.',
   },
   {
+    id: 'ring-infinity', name: 'Sangam Twist', cat: 'Ring', price: 38000, sku: 'AU-R900',
+    metal: '18k yellow gold', gem: 'Small diamonds', setting: 'Two crossing bands',
+    desc: 'Two gold bands cross each other and make two small loops, lined with little diamonds.',
+    photo: './photos/ring-infinity.png',
+  },
+  {
     id: 'ring-sapphire', name: 'Minuit Halo', cat: 'Ring', price: 161000, sku: 'AU-R214',
     metal: '18k white gold', gem: 'Blue sapphire, 0.9 carat', setting: 'Stones all around',
     desc: 'A deep blue sapphire with small diamonds all around it.',

@@ -18,6 +18,8 @@ import { createCatalogue } from './catalogue.js';
 import { createWallShowcases, createCounterDisplays } from './displays.js';
 import { createLuxury } from './luxury.js';
 import { mergeLoose } from './fx/merge.js';
+import { loadModels } from './models.js';
+import { MODEL_FILES } from './jewelry.js';
 import { createEffects } from './fx/index.js';
 import { Q, pixelRatio } from './fx/quality.js';
 
@@ -45,6 +47,8 @@ scene.environment = makeEnvironment(renderer);
 scene.environmentIntensity = 0.55;
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 80);
+
+await loadModels(MODEL_FILES);
 
 buildRoom(scene);
 mergeLoose(scene, [...scene.children]);

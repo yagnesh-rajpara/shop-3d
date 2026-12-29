@@ -157,6 +157,9 @@ body.entered #concierge.open{opacity:1;pointer-events:auto;transform:translateY(
 #inspect3d:active{cursor:grabbing}
 .inspect-tip{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;
   color:var(--ink-soft);background:rgba(255,253,249,.82);padding:3px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#panel .p-photo{margin:0 0 16px;text-align:center}
+#panel .p-photo img{display:block;width:100%;max-height:220px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+#panel .p-photo figcaption{margin-top:6px;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
 #panel .cat{font-size:.68rem;letter-spacing:.34em;text-transform:uppercase;color:var(--gold-deep)}
 #panel h2{font-family:var(--serif);font-weight:500;font-size:1.95rem;line-height:1.12;margin:8px 0 4px}
 #panel .price{font-family:var(--serif);font-size:1.4rem;color:var(--ink);margin:0 0 14px}
@@ -403,6 +406,7 @@ body.touch #hint{display:block;white-space:normal;text-align:center;width:min(34
     <canvas id="inspect3d" aria-label="Interactive 3D jewelry viewer"></canvas>
     <span class="inspect-tip">Drag to rotate 360° · Scroll to zoom</span>
   </div>
+  <figure class="p-photo" id="pPhoto" hidden><img alt=""><figcaption>Photo of the real piece</figcaption></figure>
   <div class="cat" id="pCat"></div>
   <h2 id="pName"></h2>
   <p class="price"><span id="pPrice"></span><small id="pSku"></small></p>
