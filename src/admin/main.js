@@ -1,12 +1,13 @@
-// The admin panel: sign in, then Products or Store Settings.
+// The admin panel: sign in, then Products, 3D Files or Store Settings.
 import './admin.css';
 import { api } from './api.js';
 import { el, field } from './dom.js';
 import { productsPage } from './products.js';
 import { settingsPage } from './settings.js';
+import { filesPage } from './files.js';
 
 const root = document.getElementById('admin');
-const PAGES = [['products', 'Products', productsPage], ['settings', 'Store Settings', settingsPage]];
+const PAGES = [['products', 'Products', productsPage], ['files', '3D Files', filesPage], ['settings', 'Store Settings', settingsPage]];
 let state;
 
 function login(message = '') {
@@ -35,8 +36,8 @@ function draw() {
   const nav = PAGES.map(([key, label]) => el('button', {
     type: 'button', className: key === page[0] ? 'active' : '', onclick: () => { location.hash = key; },
   }, label));
-  const notice = state.storage === 'file'
-    && el('div', { className: 'notice' }, 'Working on this computer: changes are saved in data/store.json, not in the online database.');
+  const notice = state.storage === 'local'
+    && el('div', { className: 'notice' }, 'Working on this computer: changes are saved in the local database (data/pg), not online.');
   root.replaceChildren(el('div', { className: 'shell' },
     el('nav', { className: 'side' },
       el('div', { className: 'brand' }, state.settings.name), nav,
@@ -47,8 +48,7 @@ function draw() {
 }
 
 async function start() {
-  const data = await api.data();
-  state = { ...data, query: '', category: '' };
+  state = { ...(await api.me()), query: '', category: '', page: 1 };
   draw();
 }
 

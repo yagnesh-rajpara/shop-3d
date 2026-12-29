@@ -13,6 +13,16 @@ const fileUrl = (value) => {
   return url;
 };
 
+const assetId = (value) => (Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null);
+const count = (value) => (Number(value) > 0 ? Math.min(Math.round(Number(value)), 2e9) : null);
+
+// a file that has just been uploaded, on its way into the library
+export function asset(input) {
+  const url = fileUrl(input.url);
+  if (!url || !['photo', 'model'].includes(input.kind)) throw new Invalid('That is not a photo or 3D file.');
+  return { kind: input.kind, url, name: text(input.name, 80) || 'Untitled', bytes: count(input.bytes), triangles: count(input.triangles) };
+}
+
 export function product(input, existing) {
   const name = text(input.name, 60);
   const cat = CATEGORIES.includes(input.cat) ? input.cat : null;
@@ -30,8 +40,8 @@ export function product(input, existing) {
     gem: text(input.gem, 60),
     setting: text(input.setting, 60),
     desc: text(input.desc, 400),
-    photo: fileUrl(input.photo),
-    model: fileUrl(input.model),
+    photoId: assetId(input.photoId),
+    modelId: assetId(input.modelId),
     look: /^[\w-]{1,60}$/.test(input.look ?? '') ? input.look : undefined,
     show: input.show !== false,
     onCounter: input.onCounter !== false,
