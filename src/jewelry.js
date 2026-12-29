@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT, GEMS, JEWEL_METAL } from './materials.js';
-import { copyModel } from './models.js';
+import { copyModel, loadModels, modelReady } from './models.js';
 import { PRODUCTS } from './content.js';
 import { money } from './products.js';
 import { addScatter } from './fx/surface.js';
@@ -1417,10 +1417,15 @@ function normalise(model, type) {
 }
 
 // The .glb files the styles above ask for. The shop is built once the first set is
-// in; the large full-detail ones that have a light copy follow in the background.
+// in; a large full-detail file that has a light copy waits until somebody looks closely.
 const WITH_MODEL = Object.values(PRODUCT_STYLES).filter((s) => s.model);
 export const MODEL_FILES = WITH_MODEL.map((s) => s.lite ?? s.model);
-export const FULL_MODEL_FILES = WITH_MODEL.filter((s) => s.lite).map((s) => s.model);
+
+// The full file of a piece, if it has not been fetched yet: resolves once it has.
+export function fetchFull(id) {
+  const s = PRODUCT_STYLES[id];
+  return s?.lite && !modelReady(s.model) ? loadModels([s.model]) : null;
+}
 
 // Lay a flat necklace model onto the bust: shrink it to fit and bend it round the
 // neck and chest. `top` is the height on the bust where its highest point sits.

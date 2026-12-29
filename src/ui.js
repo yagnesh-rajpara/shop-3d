@@ -1,5 +1,6 @@
 import { PRODUCTS, money, optionsFor } from './products.js';
 import { createInspector } from './inspector.js';
+import { fetchFull } from './jewelry.js';
 import { whatsappLink } from './shop.js';
 import { TEXT } from './content.js';
 
@@ -155,6 +156,8 @@ export function initUI({ onEnter, onReset, onRelock, onZone, onInspectClose, onS
     $('pSetting').textContent = product.setting;
 
     inspector.show(product.id);
+    // some pieces turn here as a light copy first, and sharpen when the full file lands
+    fetchFull(product.id)?.then(() => { if (current === product && panel.classList.contains('open')) inspector.show(product.id); });
     $('pPhoto').hidden = !product.photo;
     const photo = $('pPhoto').querySelector('img');
     if (product.photo) { photo.src = product.photo; photo.alt = product.name; }

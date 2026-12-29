@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildAnatomicalHuman } from './humanBuilder.js';
 import { addFresnel, addScatter } from './fx/surface.js';
 import { createFace, addMouthShadow } from './face.js';
@@ -82,7 +83,7 @@ export function createSalesperson(scene) {
     .then((cfg) => {
       if (!cfg?.url) { tell('alex-ready'); return; }
       body.visible = false;
-      const loader = new GLTFLoader();
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       loader.load(cfg.url, (gltf) => {
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);

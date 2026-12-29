@@ -51,3 +51,5 @@ Checkout is a demonstration: no order or payment is sent anywhere.
 1. In the Vercel project, open **Storage** and add **Neon** (database) and **Blob** (photos and 3D files). Vercel adds `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` itself.
 2. Under **Settings > Environment Variables**, add `ADMIN_PASSWORD` with a long password of your own.
 3. Deploy. The tables are created, and filled with the built-in pieces, the first time they are read.
+
+After making or replacing a model, shrink it: `node tools/compress_models.mjs`.

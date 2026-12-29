@@ -42,13 +42,19 @@ const STEPS = [
     `CREATE INDEX products_model ON products (model_id)`,
     `CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL)`,
   ],
+  // the built-in 3D files were compressed
+  [
+    `UPDATE assets SET bytes = 537176 WHERE url = './models/rings/crossover.glb'`,
+    `UPDATE assets SET bytes = 1712056 WHERE url = './models/necklaces/temple-haar.glb'`,
+    `UPDATE assets SET bytes = 1401156 WHERE url = './models/necklaces/temple-choker.glb'`,
+  ],
 ];
 
 // files that ship with the site, and the pieces that use them
 const BUILTIN = [
-  ['model', 'Sangam Twist ring', './models/rings/crossover.glb', 2040724, 68868, 'ring-infinity'],
-  ['model', 'Devi Haar', './models/necklaces/temple-haar.glb', 6918452, 258888, 'neck-lakshmi-haar'],
-  ['model', 'Chandra Choker', './models/necklaces/temple-choker.glb', 5630752, 214638, 'neck-vanki-choker'],
+  ['model', 'Sangam Twist ring', './models/rings/crossover.glb', 537176, 68868, 'ring-infinity'],
+  ['model', 'Devi Haar', './models/necklaces/temple-haar.glb', 1712056, 258888, 'neck-lakshmi-haar'],
+  ['model', 'Chandra Choker', './models/necklaces/temple-choker.glb', 1401156, 214638, 'neck-vanki-choker'],
   ['photo', 'Sangam Twist photo', './photos/ring-infinity.png', 86439, null, 'ring-infinity'],
 ];
 
