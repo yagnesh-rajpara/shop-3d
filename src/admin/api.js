@@ -11,7 +11,11 @@ async function call(path, { method = 'GET', body, raw, query = '' } = {}) {
 }
 
 export const api = {
-  data: () => call('data'),
+  me: () => call('me'),
+  products: (filter) => call('products', { query: `?${new URLSearchParams(filter)}` }),
+  assets: (kind) => call('assets', { query: `?kind=${kind}` }),
+  addAsset: (a) => call('assets', { method: 'POST', body: a }),
+  deleteAsset: (id) => call('assets', { method: 'DELETE', query: `?id=${id}` }),
   login: (password) => call('login', { method: 'POST', body: { password } }),
   logout: () => call('logout', { method: 'POST' }),
   saveProduct: (p) => call('products', { method: 'POST', body: p }),
@@ -26,6 +30,29 @@ export const api = {
     return (await call('upload', { method: 'PUT', raw: file, query: `?name=${encodeURIComponent(file.name)}` })).url;
   },
 };
+
+// Send a file and put it in the library.
+export async function addFile(kind, file, useBlob) {
+  const ready = kind === 'photo' ? await shrinkPhoto(file) : file;
+  const triangles = kind === 'model' ? await countTriangles(ready) : null;
+  const url = await api.upload(ready, useBlob);
+  return (await api.addAsset({ kind, url, name: file.name.replace(/\.\w+$/, ''), bytes: ready.size, triangles })).asset;
+}
+
+// How heavy a .glb is, read from the list of parts at its start. Also refuses a
+// file that is not really a .glb.
+async function countTriangles(file) {
+  const head = new DataView(await file.slice(0, 20).arrayBuffer());
+  if (head.byteLength < 20 || head.getUint32(0, true) !== 0x46546c67) throw new Error('That is not a valid .glb file.');
+  const info = JSON.parse(await file.slice(20, 20 + head.getUint32(12, true)).text());
+  let total = 0;
+  for (const node of info.nodes ?? []) {
+    for (const part of info.meshes?.[node.mesh]?.primitives ?? []) {
+      total += info.accessors[part.indices ?? part.attributes.POSITION].count / 3;
+    }
+  }
+  return Math.round(total);
+}
 
 // Phone photos are far larger than the shop needs: shrink before sending.
 export async function shrinkPhoto(file, longest = 1400) {

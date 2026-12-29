@@ -14,6 +14,8 @@ export function el(tag, props = {}, ...children) {
 export const field = (label, control, { hint, wide } = {}) =>
   el('label', { className: wide ? 'field wide' : 'field' }, el('span', {}, label), control, hint && el('small', {}, hint));
 
+export const size = (bytes) => (!bytes ? '—' : bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`);
+
 export function toast(message) {
   document.querySelector('.toast')?.remove();
   const node = el('div', { className: 'toast', role: 'status' }, message);

@@ -1392,7 +1392,8 @@ const BUILTIN = { ...PRODUCT_STYLES };
 const FIRST_LOOK = { Ring: 'ring-solitaire', Earrings: 'ear-studs', Bangles: 'brace-bangles', Bracelet: 'brace-tennis', Necklace: 'neck-chain', Mangalsutra: 'neck-mangal', Bridal: 'bridal-tikka' };
 for (const p of PRODUCTS) {
   const base = BUILTIN[p.look] ?? BUILTIN[p.id] ?? BUILTIN[FIRST_LOOK[p.cat]];
-  PRODUCT_STYLES[p.id] = p.model
+  // the shop's own model keeps its light copy and fit; only a different file replaces them
+  PRODUCT_STYLES[p.id] = p.model && p.model !== base.model
     ? { type: base.type, kind: base.kind, metal: base.metal, gem: base.gem, model: p.model, uploaded: true }
     : base;
 }
